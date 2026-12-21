@@ -124,7 +124,7 @@ static const BandPreset kBandPresets[] = {
 static constexpr size_t kNumBands = sizeof(kBandPresets) / sizeof(kBandPresets[0]);
 static constexpr size_t kDefaultBandIdx = 5; // 20m
 
-// SSB RX-Only tuning steps and local Cardputer audio LPF cutoffs
+// SSB tuning steps and local Cardputer RX audio LPF cutoffs
 static constexpr uint32_t kSsbStepsHz[5] = { 100UL, 500UL, 1000UL, 5000UL, 10000UL };
 static constexpr uint16_t kSsbLpfHz[3]   = { 1800U, 2400U, 2800U };
 

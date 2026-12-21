@@ -64,11 +64,7 @@ static void apply_band_and_mode(bool send_cat) {
     if (mode != OpMode::WSPR) {
         wspr_engine_stop_tx();
     }
-    if (mode != OpMode::SSB) {
-        ssb_tx_engine_stop();
-    } else {
-        ssb_tx_engine_stop();
-    }
+    ssb_tx_engine_stop();
     if (mode == OpMode::CW) {
         cw_engine_reset();
     } else {
@@ -788,6 +784,7 @@ static void handle_keyboard() {
 
     // --- Main Screen Global Shortcuts ---
     if (st.tab) {
+        if (g_app.ssb_tx_active) return; // Keep mode locked while SSB voice TX is active
         cycle_mode();
         return;
     }
@@ -1305,7 +1302,7 @@ void loop() {
     uint32_t now = millis();
 
     // Auto-dimmer for portable battery saving (never dims while actively transmitting)
-    if (g_app.cfg.auto_dim_sec > 0 && !g_app.disp_dimmed && !g_app.radio_tx) {
+    if (g_app.cfg.auto_dim_sec > 0 && !g_app.disp_dimmed && !g_app.radio_tx && !g_app.ssb_tx_active) {
         if ((now - g_app.last_activity_ms) >= (uint32_t)g_app.cfg.auto_dim_sec * 1000UL) {
             g_app.disp_dimmed = true;
             ui_apply_brightness();

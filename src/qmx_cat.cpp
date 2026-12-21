@@ -111,13 +111,6 @@ static void handle_cat_frame(const char* frame) {
         }
         app_state_unlock();
     }
-    // AG...; -> QMX+ AF Gain (volume, steps of 0.25 dB or integer dB)
-    else if (frame[0] == 'A' && frame[1] == 'G' && n >= 3) {
-        const char* p = frame + 2;
-        if (*p == '0' && n >= 5) p++;
-        g_app.qmx_af_gain  = (int16_t)atoi(p);
-        g_app.qmx_af_valid = true;
-    }
     // SM...; -> QMX+ S-Meter reading (returns dB or integer value)
     else if (frame[0] == 'S' && frame[1] == 'M' && n >= 3) {
         const char* p = frame + 2;
@@ -235,10 +228,6 @@ bool qmx_cat_set_ssb_sideband(bool usb) {
     return qmx_cat_send(usb ? "MD2;" : "MD1;");
 }
 
-bool qmx_cat_query_af_gain() {
-    return qmx_cat_send("AG;");
-}
-
 bool qmx_cat_set_ssb_tx_source(uint8_t src) {
     char cmd[8];
     snprintf(cmd, sizeof(cmd), "SS%u;", (unsigned)(src <= 2 ? src : 0));
@@ -319,7 +308,7 @@ bool qmx_cat_set_cw_wpm(uint8_t wpm) {
 }
 
 bool qmx_cat_send_cw_text(const char* text) {
-    if (g_app.cfg.mode == OpMode::SSB) return false; // Strict RX-only guard
+    if (g_app.cfg.mode == OpMode::SSB) return false; // Prevent CW keying while in SSB mode
     if (!text || text[0] == '\0' || !qmx_usb_is_cat_ready()) return false;
 
     char clean[64];
@@ -368,7 +357,7 @@ bool qmx_cat_abort_cw() {
 }
 
 bool qmx_cat_tx_on() {
-    if (g_app.cfg.mode == OpMode::SSB) return false; // Strict RX-only guard
+    if (g_app.cfg.mode == OpMode::SSB) return false; // Prevent FSK keying while in SSB mode
     g_app.swr_tripped = false;
     g_app.swr_x100    = 0;
     bool ok = qmx_cat_send("TX;");
@@ -377,7 +366,7 @@ bool qmx_cat_tx_on() {
 }
 
 bool qmx_cat_set_tone(float tone_hz) {
-    if (g_app.cfg.mode == OpMode::SSB) return false; // Strict RX-only guard
+    if (g_app.cfg.mode == OpMode::SSB) return false; // Prevent FSK keying while in SSB mode
     char cmd[24];
     snprintf(cmd, sizeof(cmd), "TA%.2f;", tone_hz);
     return qmx_cat_send(cmd);
@@ -483,9 +472,6 @@ void qmx_cat_poll() {
         if (mode == OpMode::CW) {
             qmx_cat_set_cw_wpm(wpm);
             vTaskDelay(pdMS_TO_TICKS(40));
-        } else if (mode == OpMode::SSB) {
-            qmx_cat_query_af_gain();
-            vTaskDelay(pdMS_TO_TICKS(30));
         }
         qmx_cat_sync_time_from_qmx();
         s_last_vfo_ms   = millis();
@@ -493,7 +479,6 @@ void qmx_cat_poll() {
     } else if (!connected && s_was_connected) {
         s_was_connected    = false;
         g_app.smeter_valid = false;
-        g_app.qmx_af_valid = false;
         g_app.swr_x100     = 0;
     }
 
@@ -517,9 +502,6 @@ void qmx_cat_poll() {
         if ((now - s_last_vfo_ms) >= 3000) {
             s_last_vfo_ms = now;
             qmx_cat_query_freq();
-            if (g_app.cfg.mode == OpMode::SSB) {
-                qmx_cat_query_af_gain();
-            }
         }
     }
 }

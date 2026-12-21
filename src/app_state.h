@@ -81,7 +81,7 @@ struct StationConfig {
     char     grid[8];         // e.g. "KN41"
     char     qso_date[10];    // Last known UTC date "YYYYMMDD" (NVS persisted)
     uint8_t  band_idx;        // Index into kBandPresets
-    OpMode   mode;            // FT8, FT4, CW, or WSPR
+    OpMode   mode;            // FT8, FT4, CW, WSPR, or SSB
     uint16_t ft8_tx_hz;       // FT8/FT4 TX audio tone offset (default 1500 Hz)
     uint16_t cw_pitch_hz;     // CW filter pitch (default 700 Hz)
     uint8_t  cw_wpm;          // CW keyer WPM (default 18)
@@ -129,8 +129,6 @@ struct AppState {
     volatile int16_t  smeter_db;        // QMX+ S-meter reading from SM;
     volatile bool     smeter_valid;
     volatile bool     ssb_usb;          // true=USB (MD2;), false=LSB (MD1;)
-    volatile int16_t  qmx_af_gain;      // QMX+ AF gain reading from AG;
-    volatile bool     qmx_af_valid;
     volatile bool     uac_out_ready;    // True when QMX+ UAC 1.0 AudioStreaming OUT ep found
     volatile bool     ssb_tx_active;    // Active Cardputer Mic -> QMX+ SSB voice TX
     volatile float    ssb_mic_vu;       // Live processed mic level (0.0 .. 1.0)
@@ -204,7 +202,7 @@ struct AppState {
 
     // UI state
     UiOverlay         overlay;
-    uint8_t           menu_tab;         // 0=GEN, 1=FTx, 2=CW, 3=STA
+    uint8_t           menu_tab;         // 0=GEN, 1=FTx, 2=CW, 3=SSB, 4=STA
     int8_t            menu_cursor;
     int8_t            log_del_confirm;  // >=0 when awaiting 2nd DEL press to confirm QSO delete in VIEW_LOG
     bool              disp_dimmed;      // True when auto-dimmer lowered backlight

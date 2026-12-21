@@ -281,7 +281,7 @@ void storage_request_save_config() {
 }
 
 void storage_poll_save(const StationConfig* cfg) {
-    if (!s_cfg_dirty || !cfg || g_app.radio_tx) return;
+    if (!s_cfg_dirty || !cfg || g_app.radio_tx || g_app.ssb_tx_active) return;
     if ((millis() - s_cfg_dirty_ms) >= 2000UL) {
         s_cfg_dirty = false;
         storage_save_config(cfg);

@@ -22,7 +22,6 @@ bool qmx_cat_set_mode(OpMode mode);     // FT8/FT4/WSPR -> MD6;, CW -> MD3;, SSB
 bool qmx_cat_query_mode();
 bool qmx_cat_default_ssb_is_usb(uint32_t freq_hz);
 bool qmx_cat_set_ssb_sideband(bool usb);// MD2; (USB) or MD1; (LSB)
-bool qmx_cat_query_af_gain();           // AG; -> QMX+ AF gain (volume)
 bool qmx_cat_set_ssb_tx_source(uint8_t src); // SS0;=USB, SS1;=Two-Tone, SS2;=Ext Mic
 bool qmx_cat_ssb_ptt(bool on);          // Safe SSB PTT: ON=(SS0;+TX;), OFF=(RX;+SS2;)
 bool qmx_cat_set_cw_wpm(uint8_t wpm);   // KSnnn;

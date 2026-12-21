@@ -1000,7 +1000,7 @@ static void draw_decoder_wspr() {
 }
 
 // ----------------------------------------------------------------------------
-// 3c. SSB RX-Only Fixed Hybrid Panel (240 x 55 @ y=64)
+// 3c. SSB Fixed Hybrid Panel (240 x 55 @ y=64)
 // ----------------------------------------------------------------------------
 static void draw_decoder_ssb() {
     static float s_ssb_sm_smooth = 0.0f;
@@ -1008,8 +1008,8 @@ static void draw_decoder_ssb() {
 
     uint32_t freq_hz;
     uint8_t  band_idx, sidx, lpf_i;
-    int16_t  smdb, af_gain;
-    bool     cat_ok, sm_ok, af_ok, spk_on;
+    int16_t  smdb;
+    bool     cat_ok, sm_ok, spk_on;
 
     app_state_lock();
     freq_hz  = g_app.radio_freq_hz;
@@ -1018,8 +1018,6 @@ static void draw_decoder_ssb() {
     lpf_i    = (g_app.cfg.ssb_lpf_mode <= 2) ? g_app.cfg.ssb_lpf_mode : 1;
     smdb     = g_app.smeter_db;
     sm_ok    = g_app.smeter_valid;
-    af_gain  = g_app.qmx_af_gain;
-    af_ok    = g_app.qmx_af_valid;
     cat_ok   = g_app.cat_ready;
     spk_on   = g_app.cfg.rx_audio_mon;
     app_state_unlock();
@@ -1039,7 +1037,7 @@ static void draw_decoder_ssb() {
     s_dec_spr.fillSprite(0x0021);
     s_dec_spr.drawFastHLine(0, 0, SCREEN_W, COL_BORDER);
 
-    // Row 1: Large VFO frequency + RX ONLY pill + Step badge
+    // Row 1: Large VFO frequency + TX/RX pill + Step badge
     uint32_t mhz = freq_hz / 1000000UL;
     uint32_t khz = (freq_hz % 1000000UL) / 1000UL;
     uint32_t h10 = (freq_hz % 1000UL) / 10UL;
@@ -1372,6 +1370,7 @@ static void draw_overlay_contents(LovyanGFX& d, int ox, int oy, int ow, int oh) 
             uint32_t f = (g_app.cfg.mode == OpMode::FT8)  ? kBandPresets[idx].ft8_hz :
                          (g_app.cfg.mode == OpMode::FT4)  ? kBandPresets[idx].ft4_hz :
                          (g_app.cfg.mode == OpMode::WSPR) ? kBandPresets[idx].wspr_hz :
+                         (g_app.cfg.mode == OpMode::SSB)  ? kBandPresets[idx].ssb_hz :
                                                             kBandPresets[idx].cw_hz;
             snprintf(row, sizeof(row), "%-4s  %2lu.%04lu MHz (%s)",
                      kBandPresets[idx].name,
