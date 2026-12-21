@@ -1117,16 +1117,20 @@ void ft8_engine_toggle_tx() {
 }
 
 void ft8_engine_stop_tx() {
+    bool was_armed  = g_app.ft8_tx_enabled;
+    bool was_active = g_app.ft8_tx_active;
     app_state_lock();
     g_app.ft8_tx_enabled = false;
     g_app.qso_step       = QsoStep::IDLE;
     g_app.dx_call[0]     = '\0';
     g_app.ui_dirty       = true;
     app_state_unlock();
-    if (g_app.ft8_tx_active || g_app.radio_tx) {
+    if (was_active) {
         qmx_cat_tone_off_and_rx();
     }
-    app_set_toast("TX Stopped", 1500);
+    if (was_armed || was_active) {
+        app_set_toast("TX Stopped", 1500);
+    }
 }
 
 void ft8_engine_clear_messages() {

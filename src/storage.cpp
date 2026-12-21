@@ -77,7 +77,7 @@ static void load_b4_from_sd() {
     File f = SD.open(kAdifPath, FILE_READ);
     if (!f) return;
 
-    char line[256];
+    char line[288];
     uint32_t total = 0;
     while (f.available()) {
         size_t n = f.readBytesUntil('\n', line, sizeof(line) - 1);
@@ -489,7 +489,7 @@ int storage_load_recent_qsos(AdifLogEntry* out_entries, int max_entries, uint32_
     AdifLogEntry* ring = (AdifLogEntry*)calloc((size_t)max_entries, sizeof(AdifLogEntry));
     if (!ring) { f.close(); return 0; }
 
-    char line[256];
+    char line[288];
     while (f.available()) {
         size_t n = f.readBytesUntil('\n', line, sizeof(line) - 1);
         line[n] = '\0';

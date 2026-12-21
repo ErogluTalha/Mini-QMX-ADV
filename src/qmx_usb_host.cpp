@@ -759,6 +759,12 @@ static void close_qmx_device() {
         s_usb.uac_out_claimed  = false;
         s_usb.uac_out_inflight = 0;
     }
+    for (int i = 0; i < kUacNumXfers; ++i) {
+        if (s_usb.uac_out_xfers[i]) {
+            usb_host_transfer_free(s_usb.uac_out_xfers[i]);
+            s_usb.uac_out_xfers[i] = nullptr;
+        }
+    }
 
     usb_host_device_close(s_usb.client_hdl, s_usb.dev_hdl);
     s_usb.dev_hdl = nullptr;

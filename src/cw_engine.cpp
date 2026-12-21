@@ -536,22 +536,22 @@ bool cw_engine_is_practicing() {
 }
 
 void cw_engine_beep(uint16_t duration_ms) {
-    if (g_app.cfg.spk_volume == 0) return;
+    if (g_app.cfg.spk_volume == 0 || g_app.ssb_tx_active) return;
     M5Cardputer.Speaker.setVolume(g_app.cfg.spk_volume);
     M5Cardputer.Speaker.tone((float)g_app.cfg.cw_pitch_hz, duration_ms);
 }
 
 void cw_engine_alert_beep(bool qso_done) {
     if (!g_app.cfg.alert_beep || g_app.cfg.spk_volume == 0) return;
-    if (g_app.radio_tx || g_app.cw_practice_active) return;
+    if (g_app.radio_tx || g_app.ssb_tx_active || g_app.cw_practice_active) return;
     M5Cardputer.Speaker.setVolume(g_app.cfg.spk_volume);
     if (qso_done) {
-        // Non-blocking 2-note celebratory chime on virtual ch 1 (mixes cleanly with RX monitor ch 0)
-        M5Cardputer.Speaker.tone(880.0f, 65, 1, true);
-        M5Cardputer.Speaker.tone(1320.0f, 95, 1, false);
+        // Non-blocking 2-note celebratory chime on virtual ch 0 (mixes cleanly with RX monitor ch 1)
+        M5Cardputer.Speaker.tone(880.0f, 65, 0, true);
+        M5Cardputer.Speaker.tone(1320.0f, 95, 0, false);
     } else {
-        // Crisp single attention beep on virtual ch 1
-        M5Cardputer.Speaker.tone(1100.0f, 75, 1, true);
+        // Crisp single attention beep on virtual ch 0
+        M5Cardputer.Speaker.tone(1100.0f, 75, 0, true);
     }
 }
 

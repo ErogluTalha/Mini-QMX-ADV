@@ -784,7 +784,7 @@ static void handle_keyboard() {
 
     // --- Main Screen Global Shortcuts ---
     if (st.tab) {
-        if (g_app.ssb_tx_active) return; // Keep mode locked while SSB voice TX is active
+        if (g_app.ssb_tx_active || g_app.ft8_tx_active || g_app.wspr_tx_active) return;
         cycle_mode();
         return;
     }
