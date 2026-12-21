@@ -1,0 +1,66 @@
+name: Publish SSB Beta Pre-Release
+
+on:
+  push:
+    tags:
+      - 'ssb-beta*'
+
+permissions:
+  contents: write
+
+jobs:
+  publish-ssb-beta:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare Bilingual SSB Beta Release Notes
+        shell: python
+        run: |
+          import textwrap
+          tag = "${{ github.ref_name }}"
+          notes = textwrap.dedent(f"""
+          ![Status: Beta / Not Tested On Air](https://img.shields.io/badge/Status-SSB%20Beta%20%2F%20Experimental-ffb830) &nbsp; ![Branch: ssb-tx-beta](https://img.shields.io/badge/Branch-ssb--tx--beta-0075ca)
+
+          > ⚠️ **Isolated Beta Pre-Release (`{tag}`):** This build does **NOT** replace the official `Latest` (`Tested/Stable`) release or M5Launcher Stable OTA (`release/latest/Mini-QMX-ADV.bin`). Download manually from the Assets section below to test SSB Voice mode.
+
+          <details open>
+          <summary><strong>🇬🇧 English</strong></summary>
+
+          ### Mini-QMX-ADV SSB Voice Beta (`{tag}`)
+          Experimental **SSB RX + Onboard ES8311 Mic TX** firmware built from the `ssb-tx-beta` branch (`v1.3.1.3-ssb-tx-beta`).
+
+          - **Single USB-C Half-Duplex SSB Voice:** Uses Cardputer-Adv's built-in ES8311 microphone & speaker over QMX+ USB UAC 1.0 OUT + CAT (`SS0;/TX;` → `RX;/SS2;`) with double-buffered ping-pong DMA.
+          - **6-Stage Real-Time Speech DSP (`12 kHz`):** 4th-order Butterworth HPF (`300/380 Hz`) + `2.7 kHz` LPF, toggleable DX Presence EQ (`+4.5 dB @ 2 kHz`), Adaptive Room-Noise Gate, selectable Speech Compressor (`OFF / Norm 3:1 / DX 6:1`), smooth `tanhf()` peak limiter, and post-limiter `300–2700 Hz` bandpass.
+          - **Fixed Hybrid SSB UI & 5th `[SSB]` Menu Tab:** Live waterfall with passband brackets, 24-segment Peak-Hold S-Meter, live TX Mic VU meter, and 7 dedicated `[SSB]` controls (`Sideband`, `Tune Step`, `RX Filter`, `Mic Gain`, `TX Comp`, `TX EQ`, `TX Gate`).
+          - **Field Test & Hardware Guards:** Built-in `700 + 1900 Hz` 2-Tone PEP test (`T`), speech-aware BS170 SWR guard, `180s` TX timeout, `30m` SSB TX block, and TX lock (`Tab`/NVS/Dimmer).
+
+          </details>
+
+          <details>
+          <summary><strong>🇹🇷 Türkçe</strong></summary>
+
+          ### Mini-QMX-ADV SSB Sesli Haberleşme Beta (`{tag}`)
+          `ssb-tx-beta` dalından derlenen deneysel **SSB RX + Dahili ES8311 Mikrofon TX** sürümü (`v1.3.1.3-ssb-tx-beta`).
+
+          - **Tek USB-C Kablo ile Half-Duplex SSB:** Harici mikrofon gerektirmeden Cardputer-Adv dahili ES8311 mikrofonu ve hoparlörü üzerinden ping-pong DMA ile QMX+ USB UAC 1.0 OUT + CAT (`SS0;/TX;` → `RX;/SS2;`) ses aktarımı.
+          - **6 Aşamalı Canlı Speech DSP (`12 kHz`):** 4. derece Butterworth HPF (`300/380 Hz`) + `2.7 kHz` LPF, açılır/kapanır DX Presence EQ (`+4.5 dB @ 2 kHz`), Adaptif Noise Gate, seçilebilir Kompresör (`OFF / Norm 3:1 / DX 6:1`), yumuşak `tanhf()` Peak Limiter ve post-limiter `300–2700 Hz` bandpass.
+          - **Hibrit SSB Ekranı & 5. `[SSB]` Menü Sekmesi:** Canlı waterfall, 24 segment Peak-Hold S-Metre, canlı TX Mic VU metre ve 7 özel `[SSB]` ayarı (`Sideband`, `Tune Step`, `RX Filter`, `Mic Gain`, `TX Comp`, `TX EQ`, `TX Gate`).
+          - **Saha Testi & Donanım Korumaları:** Dahili `700 + 1900 Hz` 2-Tone PEP testi (`T`), konuşma boşluklarına dayanıklı BS170 SWR koruması, `180 sn` TX zaman aşımı, `30m` SSB TX kilidi ve TX sırasında `Tab`/NVS/Dimmer izolasyonu.
+
+          </details>
+          """).strip()
+          with open("ssb_beta_notes.md", "w", encoding="utf-8") as f:
+              f.write(notes + "\n")
+
+      - name: Create Isolated SSB Beta Pre-Release (Never Latest / Never OTA)
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Mini-QMX-ADV SSB Beta (${{ github.ref_name }}) [Beta / Not Tested On Air]
+          prerelease: true
+          make_latest: false
+          body_path: ssb_beta_notes.md
+          files: |
+            release/ssb-tx-beta/Mini-QMX-ADV_ssb-tx-beta.bin
+            release/ssb-tx-beta/build_info.txt

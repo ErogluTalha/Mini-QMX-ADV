@@ -86,6 +86,9 @@ static bool parse_date_from_gp_frame(const char* s, int* out_y, int* out_m, int*
 static bool     s_was_connected     = false;
 static uint32_t s_last_vfo_ms       = 0;
 static uint32_t s_last_meter_ms     = 0;
+static volatile uint32_t s_swr_seq  = 0;
+static uint32_t s_swr_checked_seq   = 0;
+static uint8_t  s_ssb_swr_hits      = 0;
 
 static void handle_cat_frame(const char* frame) {
     size_t n = strlen(frame);
@@ -125,6 +128,7 @@ static void handle_cat_frame(const char* frame) {
             uint16_t swr = (uint16_t)atoi(frame + 2);
             if (swr >= 100 && swr <= 9999) {
                 g_app.swr_x100 = swr;
+                s_swr_seq = s_swr_seq + 1;
             }
         }
     }
@@ -238,6 +242,8 @@ bool qmx_cat_ssb_ptt(bool on) {
     if (on) {
         g_app.swr_tripped = false;
         g_app.swr_x100    = 0;
+        s_ssb_swr_hits    = 0;
+        s_swr_checked_seq = s_swr_seq;
         qmx_cat_set_ssb_tx_source(0); // USB Audio source
         vTaskDelay(pdMS_TO_TICKS(20));
         bool ok = qmx_cat_send("TX;");
@@ -246,6 +252,7 @@ bool qmx_cat_ssb_ptt(bool on) {
     } else {
         bool ok = qmx_cat_send("RX;");
         g_app.radio_tx = false;
+        s_ssb_swr_hits = 0;
         vTaskDelay(pdMS_TO_TICKS(20));
         qmx_cat_set_ssb_tx_source(2); // Restore external mic source
         return ok;
@@ -276,10 +283,41 @@ bool qmx_cat_check_swr_guard() {
     uint16_t limit = g_app.cfg.swr_limit_x100;
     uint16_t swr   = g_app.swr_x100;
     if (limit == 0 || !g_app.radio_tx || swr < 100) {
+        s_ssb_swr_hits = 0;
         return false;
     }
-    if (swr >= limit) {
+
+    bool should_trip = false;
+    if (g_app.cfg.mode == OpMode::SSB) {
+        // Only evaluate when a fresh SW; reading arrives from QMX+
+        if (s_swr_seq == s_swr_checked_seq) {
+            return false;
+        }
+        s_swr_checked_seq = s_swr_seq;
+
+        // Instant BS170 emergency trip on extreme SWR (>= 4.00:1)
+        if (swr >= 400) {
+            should_trip = true;
+        } else if (swr >= limit) {
+            // In SSB speech, forward power drops near 0 W between syllables, causing
+            // brief false SWR bridge spikes. Ignore silent gaps and require 3 consecutive
+            // high readings (~1.2 s) during active voice modulation before tripping.
+            if (!ssb_tx_engine_is_tone() && g_app.ssb_mic_vu < 0.08f) {
+                return false;
+            }
+            if (++s_ssb_swr_hits >= 3) {
+                should_trip = true;
+            }
+        } else {
+            s_ssb_swr_hits = 0;
+        }
+    } else {
+        should_trip = (swr >= limit);
+    }
+
+    if (should_trip) {
         // HIGH SWR PROTECTION TRIP! Immediately unkey QMX+ to protect BS170 PA!
+        s_ssb_swr_hits        = 0;
         g_app.swr_tripped     = true;
         g_app.ft8_tx_enabled  = false;
         g_app.wspr_tx_enabled = false;
