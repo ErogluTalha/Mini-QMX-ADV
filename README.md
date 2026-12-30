@@ -10,7 +10,7 @@
 >
 > **Recommended for On-Air Use (`v1.4.0` — `30.12.2026`):** Live-tested on air on real **QMX+ & Cardputer-Adv** hardware across **SSB Voice (RX + Onboard Mic TX)**, **FT8**, **FT4**, **CW**, and **WSPR-2** — verified rock-solid. Future releases will be tagged **`Not Tested On Air`** until field-verified. Actively testing on air as **TA1OWO** — see you on the air, 73!
 
-A standalone, **M5Launcher-compatible** amateur radio transceiver controller for the **M5Stack Cardputer-Adv** (ESP32-S3FN8 / Stamp-S3A, TCA8418 keyboard, ES8311 audio, 240×135 IPS display) connected to a **QRP Labs QMX / QMX+** over a **single USB-C cable**. Features a live **Classic/Mono/Green/Rainbow waterfall**, **FT8/FT4 decoder & full Auto-QSO**, **WSPR-2 beacon & multi-band hopping**, **CW decoder/keyer/offline speaker practice**, and **ADIF 3.1.4 logging & statistics** — with zero Wi-Fi RF noise.
+A standalone, **M5Launcher-compatible** amateur radio transceiver controller for the **M5Stack Cardputer-Adv** (ESP32-S3FN8 / Stamp-S3A, TCA8418 keyboard, ES8311 audio, 240×135 IPS display) connected to a **QRP Labs QMX / QMX+** over a **single USB-C cable**. Features **half-duplex SSB Voice (RX + onboard ES8311 Mic TX with 6-stage Speech DSP)**, a live **Classic/Mono/Green/Rainbow waterfall**, **FT8/FT4 decoder & full Auto-QSO**, **WSPR-2 beacon & multi-band hopping**, **CW 5-channel Goertzel decoder / Zero-Beat / keyer / offline practice**, and **ADIF 3.1.4 logging & statistics** — with zero Wi-Fi RF noise.
 
 ---
 
@@ -23,7 +23,7 @@ A standalone, **M5Launcher-compatible** amateur radio transceiver controller for
 | **WSPR-2 Beacon *(TX Pause + Band Hopping + SWR)*** | **QSO Statistics *(Mode & Band Breakdown)*** |
 | ![WSPR Mode](docs/screenshots/03_wspr_beacon.png) | ![QSO Stats](docs/screenshots/08_qso_stats.png) |
 
-### 4-Tab Categorized Settings Menu (`GEN | FTx | CW | STA`)
+### Categorized Settings Menu *(5 Tabs in v1.4.0: `GEN | FTx | CW | SSB | STA`)*
 | `GEN` *(General, Waterfall, Brightness & Audio)* | `FTx` *(FT8/FT4, Filter, Auto-DT & WSPR Hop)* |
 | :---: | :---: |
 | ![Menu GEN](docs/screenshots/04_menu_gen.png) | ![Menu FTx](docs/screenshots/05_menu_ftx.png) |
@@ -35,31 +35,36 @@ A standalone, **M5Launcher-compatible** amateur radio transceiver controller for
 ## Key Features
 
 - **Single USB-C Cable (ESP32-S3 USB-OTG Host — Zero Wi-Fi/RF Noise):**
-  - **USB CDC-ACM (CAT):** Frequency (`FA`), Mode (`MD6`/`MD3`), CW Speed (`KS`), CW Keying (`KY`), GPS Time & Date (`TM;` / `GP;`), S-Meter (`SM;`), live TX SWR (`SW;`), and pure direct-FSK tone synthesis (`TX` + `TA` + Blackman-Harris `TA0`/`RX`).
-  - **USB UAC 1.0 (48 kHz 24-bit Audio IN):** Streams live QMX+ RX audio into 12 kHz (Waterfall + CW + **toggleable ES8311 Speaker / 3.5mm RX Audio Monitor**) and 6 kHz (`ft8_lib`) anti-aliased DSP pipelines.
+  - **USB CDC-ACM (CAT):** Frequency (`FA`), Mode (`MD6`/`MD3`/`MD2`/`MD1`), SSB TX Source (`SS0`/`SS2`), CW Speed (`KS`), CW Keying (`KY`), GPS Time & Date (`TM;` / `GP;`), S-Meter (`SM;`), live TX SWR (`SW;`), and pure direct-FSK tone synthesis (`TX` + `TA` + Blackman-Harris `TA0`/`RX`).
+  - **Simultaneous USB UAC 1.0 IN + OUT (48 kHz 24-bit):** Custom ESP32-S3 USB-OTG FIFO split (`92 RX / 16 NPTX / 92 PTX`) streams live QMX+ RX audio into 12 kHz (Waterfall + CW + **toggleable ES8311 Speaker / 3.5mm RX Audio Monitor**) and 6 kHz (`ft8_lib`) DSP pipelines, and transmits Cardputer-Adv microphone audio back to QMX+ during SSB Voice TX.
+- **Half-Duplex SSB Voice Mode (RX + Onboard ES8311 Mic TX — No External Mic Needed):**
+  - Uses Cardputer-Adv's built-in **ES8311 microphone** (double-buffered ping-pong DMA) and **speaker / 3.5mm jack** with safe half-duplex PTT (`SPACE` toggle, `SS0;/TX;` → `RX;/SS2;`).
+  - **6-Stage Real-Time Speech DSP (`12 kHz`):** 4th-order Butterworth HPF (`300/380 Hz`) + `2.7 kHz` LPF, toggleable **DX Presence EQ (`+4.5 dB @ 2 kHz`)**, **Adaptive Room-Noise Gate**, selectable **Speech Compressor (`OFF / Norm 3:1 / DX 6:1`)**, smooth `tanhf()` peak limiter, and **2nd-stage post-limiter `300–2700 Hz` bandpass**.
+  - **Fixed Hybrid SSB Screen:** Live waterfall + large VFO + 24-segment Peak-Hold S-Meter + live TX Mic VU meter, local RX audio LPF (`1.8k / 2.4k / 2.8k`), calibrated **`700 + 1900 Hz` 2-Tone PEP test (`T`)**, speech-gap SWR debounce, `180 s` TX watchdog, and `30m` SSB TX block.
 - **Live Waterfall, Palettes & Contrast Control:**
   - 4 selectable palettes (**`Classic`** WSJT-X, **`Mono`**, **`Green`**, **`Rainbow`**) + 3 contrast levels (**`Normal`**, **`Sharp`**, **`Ultra`**) + instant gain (`-`/`=`).
-  - Automatically pauses waterfall rendering during TX with a clean **`TX ACTIVE - WATERFALL PAUSED`** (tone + live SWR) status panel.
+  - Automatically pauses waterfall rendering during TX with a clean **`TX ACTIVE - WATERFALL PAUSED`** (tone + live SWR) or live **SSB Mic VU** status panel.
 - **FT8 & FT4 Decoder / Full Auto-QSO (`ft8_lib`):**
   - Zero-fragmentation permanent memory pool for uninterrupted 15 s (FT8) and 7.5 s (FT4) decoding inside ESP32-S3 internal SRAM (no PSRAM required).
+  - **High-Capacity Weak-Signal Tuning:** `90` candidates (`60` FT4), `20` LDPC iterations, `32` decoded messages per slot, and IMD-free slow auto-leveling (`0..+30 dB`) on the 6 kHz input for low-level 24-bit QMX+ audio.
   - Auto-clears each cycle and priority-sorts stations: **Calling/Replying to Me (Yellow) → New CQ (Green) → Worked-B4 (`*`) → Other**.
   - **Distance & Compass Azimuth:** Real-time great-circle distance and bearing from your Grid to the selected station's Grid (`1840km NW`).
   - **RX List Filter (`N`):** **`ALL` / `CQ` / `NEW`** (unworked CQs only; stations calling you always stay pinned on top).
-  - **Alert Beep (`AlertBeep`):** Soft virtual-channel chime — single attention beep when someone calls you, two-tone chime when a QSO completes.
-  - **Auto-DT (`A`)**, **Find Clear TX (`F`)**, **Directed CQ (`Q`: `CQ / DX / POTA / SOTA`)**, and **Worked-B4**.
+  - **Alert Beep (`AlertBeep`):** Soft virtual-channel chime on ch 0 (mixes cleanly with RX monitor on ch 1) — single attention beep when someone calls you, two-tone chime when a QSO completes.
+  - **Auto-DT (`A`)**, **Find Clear TX (`F`)**, **Match TX Freq (`K`)**, **Directed CQ (`Q`: `CQ / DX / POTA / SOTA`)**, and **Worked-B4**.
 - **WSPR-2 Beacon & Multi-Band Hopping:**
   - Complete K1JT WSPR-2 encoder (162 symbols, 1.4648 Hz 4-FSK) — verified with real-world WSPR beacon spots.
   - **Band Hopping (`O`):** **`OFF` / `40/30/20m` / `20/17/15/10m` / `80-10m(6B)`** automatically advances to the next band and retunes QMX+ after each completed beacon.
-- **CW Decoder, Keyboard Keyer, Startup Morse & Offline Practice:**
-  - Narrowband Goertzel tone detector, adaptive WPM (8–40 WPM), always-visible TX WPM (`TX(18W)>`), live WPM/Pitch toasts, and 4 quick macros (`Fn+1..4`).
-  - **Startup Morse Callsign Reveal:** Plays your callsign in Morse on boot while progressively revealing each letter in large font *(skip anytime with any key or `BtnA`)*.
-  - **Automatic Offline CW Practice:** When QMX+ CAT is disconnected, typed text and macros play live Morse audio through the Cardputer-Adv ES8311 speaker or 3.5mm jack.
-- **4-Tab Categorized Menu, Paged Keybar & Battery Saver:**
-  - **`GEN | FTx | CW | STA`** tabbed menu (switch tabs with `,` / `/` or `Tab`).
+- **CW 5-Channel Goertzel Decoder, Zero-Beat, Keyer & Offline Practice:**
+  - **5-channel Hann-windowed narrow Goertzel bank (`±80 Hz`)** with parabolic auto-tone lock, `<20 ms` QRN glitch rejection, and 3-level **`CW Squelch`** (`Normal / Strict / Sensitive`, `Fn+S`).
+  - **5-View CW Screen (`Fn+C`):** Fixed yellow `TX(WPM)>` bar + switchable upper pane (**`Decode` → `Zero-Beat` → `Morse 1/3 (A-R)` → `Morse 2/3 (S-Z, 0-9)` → `Morse 3/3 (Q-Codes)`**).
+  - **Field Speed Shortcuts:** `Fn+T` Zero-Beat Auto-Tune (`FA;`), `Fn+R` recall last CW TX, `Fn+1..4` quick macros, instant **`ESC`** auto-message abort (`KY0; KY ; KD0; RX;`), startup Morse callsign reveal, and automatic offline speaker/3.5mm Morse practice when CAT is disconnected.
+- **5-Tab Categorized Menu, Paged Keybar & Battery Saver:**
+  - **`GEN | FTx | CW | SSB | STA`** tabbed menu (jump directly with **`1–5`**, or switch with `,` / `/` / `Tab`, with wrap-around scrolling and debounced NVS flash saving).
   - Animation-free rotating bottom keybar cycling every 3 seconds so every shortcut in the active mode stays visible.
   - Display brightness (**`25%–100%`**) and safe **Auto-Dim (`OFF / 30s / 60s / 120s`)** — never dims during TX, and the first keypress safely wakes the backlight without triggering accidental TX.
 - **Field Protection, ADIF 3.1.4 Logging, Safe Delete & QSO Stats:**
-  - Top bar shows Cardputer battery %, QMX+ S-Meter (`SM;`), live TX SWR (`SW;`), and configurable **High-SWR Protection Guard (`2.00 / 2.50 / 3.00 / OFF`)** to protect QMX+ BS170 finals.
+  - Top bar shows Cardputer battery %, QMX+ S-Meter (`SM;`), live TX SWR (`SW;`), and configurable **High-SWR Protection Guard (`2.00 / 2.50 / 3.00 / OFF`)** with SSB speech-gap spike debounce and instant `>= 4.00:1` BS170 emergency trip.
   - LoTW/QRZ-compliant `/qmx_log.adi` logging with **`<QSO_DATE:8>`** via QMX+ GPS (`GP;`) or automatic post-QSO date prompt.
   - Built-in **ADIF Log Viewer** with safe 2-press **`DEL`** confirmation + **QSO Stats** (total, mode, and per-band counts).
 
@@ -72,6 +77,7 @@ A standalone, **M5Launcher-compatible** amateur radio transceiver controller for
 3. In the QMX+ menu:
    - `System Config → GPS/Clock` (if internal GPS is installed, time & date sync automatically)
    - Ensure `Audio` output is standard audio mode (`IQ mode: OFF`).
+   - For **SSB Voice TX over USB**, set `SSB → USB Audio Gain = 10` on QMX+ for crisp full-PEP modulation.
 4. Once connected, green **`QMX`** / **`Q:S7`** appears in the top bar and QMX+ time syncs automatically.
 
 ---
@@ -117,11 +123,11 @@ Then open **M5Launcher → OTA → Favorite List** and select **Install** (or **
 
 ## Keybindings
 
-### Global & Shared Shortcuts *(Single Key in FT8/FT4/WSPR; Matching `Fn+` Keys in CW)*
-| FT8 / FT4 / WSPR | CW Mode | Action |
+### Global & Shared Shortcuts *(Single Key in FT8/FT4/WSPR/SSB; Matching `Fn+` Keys in CW)*
+| FT8 / FT4 / WSPR / SSB | CW Mode | Action |
 |---|---|---|
-| `TAB` | `TAB` | Cycle mode: **FT8 → FT4 → CW → WSPR** |
-| `` ` `` (Esc) | `` ` `` (Esc) | **ABORT TX/Practice** if active, otherwise open **Settings Menu** |
+| `TAB` | `TAB` | Cycle mode: **FT8 → FT4 → CW → WSPR → SSB** *(locked while TX is active)* |
+| `` ` `` (Esc) | `` ` `` (Esc) | **ABORT TX / CW Auto-Msg / Practice** if active, otherwise open **Settings Menu** |
 | `BtnA` (G0) | `BtnA` (G0) | Sync QMX+ GPS Time & Date (`TM;` / `GP;`) |
 | `X` | `Fn + X` | **Clear RX Decode / Screen** |
 | `B` | `Fn + B` | Band Picker (`160m – 6m`) |
@@ -130,8 +136,19 @@ Then open **M5Launcher → OTA → Favorite List** and select **Install** (or **
 | `L` | `Fn + L` | **ADIF QSO Log Viewer** (`DEL`×2 to delete selected QSO) |
 | `W` | `Fn + W` | Cycle **Waterfall Palette** (`Classic / Mono / Green / Rainbow`) |
 | `-` / `=` | `Fn + -` / `Fn + =` | Waterfall Gain `-5` / `+5` |
-| `M` | `Fn + M` | 4-Tab Settings Menu (`,` / `/` or `Tab` switches tabs) |
+| `M` | `Fn + M` | **5-Tab Settings Menu** (`1–5`, `,` / `/` or `Tab` switches tabs) |
 | `U` / `H` | `Fn + U` / `Fn + H` | **USB Diagnostics** / **Keybindings Help** |
+
+### SSB Voice Mode-Specific Keys
+| Key | Action |
+|---|---|
+| `SPACE` | **Toggle PTT** (ES8311 Mic TX ON / OFF via `SS0;/TX;` → `RX;/SS2;`) |
+| `T` | Toggle calibrated **`700 + 1900 Hz` 2-Tone PEP Test** |
+| `[` / `]` | Adjust **Mic Gain** `-10%` / `+10%` (`25% – 200%`, works live during TX) |
+| `,` / `/` | Tune QMX+ VFO Down / Up by selected step |
+| `;` / `.` | Cycle tuning step (`100 Hz / 500 Hz / 1 kHz / 5 kHz / 10 kHz`) |
+| `S` | Toggle Sideband: **USB (`MD2;`) / LSB (`MD1;`)** |
+| `F` | Cycle local RX Audio LPF (`1.8 kHz / 2.4 kHz / 2.8 kHz`) |
 
 ### FT8 / FT4 Mode-Specific Keys
 | Key | Action |
@@ -142,7 +159,7 @@ Then open **M5Launcher → OTA → Favorite List** and select **Install** (or **
 | `E` | Toggle TX slot: **EVEN / ODD** |
 | `Q` | Cycle CQ modifier: **CQ / CQ DX / CQ POTA / CQ SOTA** |
 | `N` | Cycle RX List Filter: **ALL / CQ / NEW** |
-| `F` | **Find Clear TX** — jump to quietest audio frequency |
+| `F` / `K` | **Find Clear TX** / **Match TX Freq** to selected station |
 | `A` | **Auto-DT** — align clock using decoded median DT |
 | `,` / `/` | Shift TX tone `-25 Hz` / `+25 Hz` |
 | `S` / `[` `]` | Snap clock to slot boundary / Nudge `-0.10s` / `+0.10s` |
@@ -159,6 +176,9 @@ Then open **M5Launcher → OTA → Favorite List** and select **Install** (or **
 | Key | Action |
 |---|---|
 | Letters / Numbers + `Enter` | Send via QMX+ `KY;` if connected, **or play offline Morse practice via speaker/3.5mm** |
+| `Fn + C` | Cycle **CW View:** `Decode → Zero-Beat → Morse 1/3 → 2/3 → 3/3` |
+| `Fn + T` / `Fn + R` | **Zero-Beat Auto-Tune** (`FA;`) / **Recall Last CW TX** into prompt |
+| `Fn + S` | Quick **CW Squelch** (`Normal / Strict / Sensitive`) |
 | `Fn + 1..4` | Quick CW Macros (`CQ`, `RST 599`, `TU 73`, `DE CALL`) |
 | `Fn + Q` | **Log CW QSO** (`→ /qmx_log.adi`) |
 | `Fn + ;` / `Fn + .` | Adjust CW TX speed `+2` / `-2 WPM` (`KS;`) |
