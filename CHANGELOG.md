@@ -10,6 +10,24 @@ Each release's compiled M5Launcher `.bin`, source snapshot, and `SHA256` checksu
 
 ---
 
+## [v1.5.0] - 2026-12-30
+### Added (SD `/Mini-QMX-ADV/` Folder, SSB Voice Keyer, Cap LoRa+GPS, Memory Channels & SSB QSO Log)
+- **Dedicated SD Card App Directory (`/Mini-QMX-ADV/`) ([src/config.h](src/config.h), [src/storage.cpp](src/storage.cpp)):**
+  - All SD storage files are now cleanly organized under `/Mini-QMX-ADV/`: `qmx_log.adi`, `cq1.pcm`, `cq2.pcm`, `mic_test.pcm`, and human-readable `config_backup.txt`.
+  - Automatically migrates any existing root `/qmx_log.adi` into `/Mini-QMX-ADV/qmx_log.adi` on boot with zero data loss.
+- **SSB Voice Keyer (CQ1 / CQ2) & 3-Second Mic DSP Test ([src/ssb_tx_engine.h](src/ssb_tx_engine.h), [src/ssb_tx_engine.cpp](src/ssb_tx_engine.cpp), [src/ui_display.cpp](src/ui_display.cpp), [src/main.cpp](src/main.cpp)):**
+  - Record up to 8 s DSP-processed 12 kHz mono CQ messages (`CQ1` / `CQ2`) directly to SD card (zero RF TX during recording, zero extra RAM), and transmit on air with **`1`** / **`2`** in SSB mode (or via **`K`** Voice Keyer overlay; `ESC`/`SPACE` aborts instantly).
+  - Built-in **3-Second Mic DSP Test** records through the full 6-stage Speech DSP and plays back immediately through the speaker / 3.5mm jack without keying QMX+.
+- **Cardputer-Adv Cap LoRa+GPS vs QMX+ GPS Selector (`Menu → STA → GPS Src`) ([src/cap_gps.h](src/cap_gps.h), [src/cap_gps.cpp](src/cap_gps.cpp), [src/time_sync.cpp](src/time_sync.cpp), [src/qmx_cat.cpp](src/qmx_cat.cpp)):**
+  - Choose between **`QMX+ GPS`** (UART1 powered off, zero overhead), **`Cap LoRa+GPS`** (`GPIO 15` RX / `GPIO 13` TX, `LoRa CS=GPIO 5 HIGH`, `115200`/`9600` auto-baud NMEA `$GNRMC`/`$GPRMC`), or **`Auto (Cap/QMX)`**.
+  - Valid Cap GNSS fix automatically updates **UTC Time**, **UTC Date**, and **4-char Maidenhead Grid**, displaying a green **`C`** clock badge in the top bar.
+- **8 Quick Frequency Memory Channels (`M1–M8`) ([src/app_state.h](src/app_state.h), [src/storage.cpp](src/storage.cpp), [src/ui_display.cpp](src/ui_display.cpp), [src/main.cpp](src/main.cpp)):**
+  - Accessible from `Menu → GEN` and `Menu → SSB`; stores frequency, mode, and USB/LSB sideband in NVS (`Enter` load, `S` save current, `DEL` clear).
+- **SSB Quick QSO Logging & Stats (`Q` in SSB / `Menu → SSB`) ([src/ui_display.cpp](src/ui_display.cpp), [src/storage.cpp](src/storage.cpp), [src/main.cpp](src/main.cpp)):**
+  - Shared quick QSO logger supports SSB (`59/59`, `SSB` ADIF mode) alongside CW (`599/599`); `QSO Stats` now displays dedicated **`FT8 / FT4 / CW / SSB`** totals.
+
+---
+
 ## [v1.4.0] - 2026-12-30
 > **On-Air Hardware Verification (`30.12.2026`):** Field-tested on air on real **QMX+ & Cardputer-Adv** hardware across **SSB Voice (RX + Onboard Mic TX)**, **FT8**, **FT4**, **CW**, and **WSPR-2** — verified stable and promoted to recommended **`Tested / Stable`** release.
 

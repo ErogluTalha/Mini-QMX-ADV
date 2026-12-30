@@ -1,0 +1,7 @@
+App      : Mini-QMX-ADV (QMX+ FT8/FT4/CW/WSPR/SSB for M5Stack Cardputer-Adv)
+Version  : v1.5.0
+Built    : 2026-12-30 20:01:22
+Binary   : Mini-QMX-ADV_v1.5.0.bin
+Snapshot : src_v1.5.0.zip
+Size     : 829280 bytes (809.8 KB)
+SHA256   : 96410bccdb293fdbbf36e787d5efcc84812366067e8f17742ab97fc722c6aa97

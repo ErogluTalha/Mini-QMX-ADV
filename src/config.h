@@ -6,7 +6,7 @@
 // M5Stack Cardputer-Adv Hardware Configuration
 // ============================================================================
 #define APP_NAME            "Mini-QMX-ADV"
-#define APP_VERSION         "1.4.0"
+#define APP_VERSION         "1.5.0"
 
 // Display (ST7789V2 1.14" IPS)
 #define SCREEN_W            240
@@ -23,11 +23,24 @@
 #define UI_BOT_Y            119     // 119..134: TX input / Softkey status bar (16 px)
 #define UI_BOT_H            16
 
-// Cardputer-Adv MicroSD SPI Pins
+// Cardputer-Adv MicroSD SPI Pins & Dedicated App Storage Directory
 #define SD_SPI_SCK_PIN      40
 #define SD_SPI_MISO_PIN     39
 #define SD_SPI_MOSI_PIN     14
 #define SD_SPI_CS_PIN       12
+
+#define APP_SD_DIR          "/Mini-QMX-ADV"
+#define APP_SD_LOG_PATH     "/Mini-QMX-ADV/qmx_log.adi"
+#define APP_SD_LOG_TMP      "/Mini-QMX-ADV/qmx_log.tmp"
+#define APP_SD_CQ1_PATH     "/Mini-QMX-ADV/cq1.pcm"
+#define APP_SD_CQ2_PATH     "/Mini-QMX-ADV/cq2.pcm"
+#define APP_SD_MICTEST_PATH "/Mini-QMX-ADV/mic_test.pcm"
+#define APP_SD_CFG_BACKUP   "/Mini-QMX-ADV/config_backup.txt"
+
+// Optional Cardputer-Adv Cap LoRa-1262 / GNSS (ATGM336H / AT6668) UART Pins
+#define CAP_GPS_RX_PIN      15   // Cap GPS_TX -> ESP32-S3 RX
+#define CAP_GPS_TX_PIN      13   // Cap GPS_RX -> ESP32-S3 TX
+#define CAP_LORA_CS_PIN     5    // Hold SX1262 CS HIGH so shared SD SPI bus stays clean
 
 // ============================================================================
 // Audio & DSP Configuration
@@ -128,11 +141,14 @@ static constexpr size_t kDefaultBandIdx = 5; // 20m
 static constexpr uint32_t kSsbStepsHz[5] = { 100UL, 500UL, 1000UL, 5000UL, 10000UL };
 static constexpr uint16_t kSsbLpfHz[3]   = { 1800U, 2400U, 2800U };
 
-// SSB Mic TX safety & gain bounds
+// SSB Mic TX safety, Voice Keyer, Memory Channels & gain bounds
 #define SSB_TX_TIMEOUT_MS   180000UL // 180 s auto-RX watchdog
 #define SSB_MIC_GAIN_MIN    25
 #define SSB_MIC_GAIN_MAX    200
 #define SSB_MIC_GAIN_DEF    100
+#define SSB_VK_MAX_SEC      8        // Max Voice Keyer CQ recording length (seconds)
+#define SSB_MICTEST_SEC     3        // 3-second Mic DSP Test record-and-playback
+#define NUM_MEM_CHANNELS    8        // 8 quick frequency memory slots (M1..M8)
 
 // RGB565 UI Color Palette (Ham Radio Dark Theme)
 #define COL_BG          0x0000  // Pure black

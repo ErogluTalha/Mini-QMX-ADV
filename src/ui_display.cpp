@@ -6,6 +6,7 @@
 #include "ft8_engine.h"
 #include "wspr_engine.h"
 #include "ssb_tx_engine.h"
+#include "cap_gps.h"
 #include "storage.h"
 #include "qmx_usb_host.h"
 
@@ -279,7 +280,7 @@ static void draw_top_bar() {
 
     OpMode   mode;
     uint32_t freq_hz;
-    bool     usb_ok, cat_ok, uac_ok, tx_now, prac_now, t_sync, t_qmx, sm_ok;
+    bool     usb_ok, cat_ok, uac_ok, tx_now, prac_now, t_sync, t_qmx, t_cap, sm_ok;
     int8_t   batt;
     int16_t  smdb;
     uint16_t swr;
@@ -294,6 +295,7 @@ static void draw_top_bar() {
     prac_now = g_app.cw_practice_active;
     t_sync   = g_app.time_synced;
     t_qmx    = g_app.time_from_qmx;
+    t_cap    = g_app.time_from_cap;
     batt     = g_app.battery_pct;
     smdb     = g_app.smeter_db;
     sm_ok    = g_app.smeter_valid;
@@ -351,11 +353,11 @@ static void draw_top_bar() {
         s_bar_spr.drawString(bbuf, 118, 3);
     }
 
-    // UTC Clock + Sync source ('G'=QMX GPS, 'M'=Manual/Auto-DT, '?'=Unsynced) (x=154..238)
+    // UTC Clock + Sync source ('C'=Cap GPS, 'G'=QMX GPS, 'M'=Manual/Auto-DT, '?'=Unsynced) (x=154..238)
     char tbuf[12];
     time_sync_format_hms(tbuf, sizeof(tbuf));
-    char sync_ch = t_sync ? (t_qmx ? 'G' : 'M') : '?';
-    uint16_t clk_col = t_sync ? (t_qmx ? COL_GREEN : COL_TEXT) : COL_YELLOW;
+    char sync_ch = t_sync ? (t_cap ? 'C' : (t_qmx ? 'G' : 'M')) : '?';
+    uint16_t clk_col = t_sync ? ((t_cap || t_qmx) ? COL_GREEN : COL_TEXT) : COL_YELLOW;
 
     char clk_full[16];
     snprintf(clk_full, sizeof(clk_full), "%s %c", tbuf, sync_ch);
@@ -414,17 +416,31 @@ static void draw_waterfall() {
             if (vu > s_vu_peak) s_vu_peak = vu;
             else { s_vu_peak -= 0.025f; if (s_vu_peak < vu) s_vu_peak = vu; }
 
-            uint32_t el_s = g_app.ssb_tx_active ? ((millis() - g_app.ssb_tx_start_ms) / 1000UL) : 0UL;
+            uint8_t vk = g_app.ssb_vk_state;
+            uint32_t el_s = g_app.ssb_tx_active
+                                ? ((millis() - (vk ? g_app.ssb_vk_start_ms : g_app.ssb_tx_start_ms)) / 1000UL)
+                                : 0UL;
             uint16_t swr  = g_app.swr_x100;
+            const char* lbl = (vk == 1) ? "REC CQ1 (NO RF)" :
+                              (vk == 2) ? "REC CQ2 (NO RF)" :
+                              (vk == 3) ? "TX VOICE CQ1" :
+                              (vk == 4) ? "TX VOICE CQ2" :
+                              (vk == 5) ? "MIC TEST REC" :
+                              (vk == 6) ? "MIC TEST PLAY" :
+                              (ssb_tx_engine_is_tone() ? "SSB 2-TONE" : "SSB MIC TX");
             char hdr[42];
-            if (swr >= 100) {
+            if (vk == 1 || vk == 2) {
+                snprintf(hdr, sizeof(hdr), "%s  %lus / %us", lbl, (unsigned long)el_s, (unsigned)SSB_VK_MAX_SEC);
+            } else if (vk == 5 || vk == 6) {
+                snprintf(hdr, sizeof(hdr), "%s  %lus / %us", lbl, (unsigned long)el_s, (unsigned)SSB_MICTEST_SEC);
+            } else if (swr >= 100) {
                 snprintf(hdr, sizeof(hdr), "%s %02lu:%02lu/03:00 SW%u.%u",
-                         ssb_tx_engine_is_tone() ? "SSB 2-TONE" : "SSB MIC TX",
+                         lbl,
                          (unsigned long)(el_s / 60UL), (unsigned long)(el_s % 60UL),
                          (unsigned)(swr / 100), (unsigned)((swr % 100) / 10));
             } else {
                 snprintf(hdr, sizeof(hdr), "%s  %02lu:%02lu / 03:00",
-                         ssb_tx_engine_is_tone() ? "SSB 2-TONE" : "SSB MIC TX",
+                         lbl,
                          (unsigned long)(el_s / 60UL), (unsigned long)(el_s % 60UL));
             }
             s_wf_spr.setTextSize(1);
@@ -1195,12 +1211,14 @@ static void draw_bottom_bar() {
             s_bar_spr.setTextColor(TFT_WHITE, 0x6000);
             s_bar_spr.drawString("TX ACTIVE [SPC/ESC]:STOP [/]:MIC", 3, 4);
         } else {
-            uint8_t page = (uint8_t)((now / 3000UL) % 2UL);
+            uint8_t page = (uint8_t)((now / 3000UL) % 3UL);
             s_bar_spr.setTextColor(COL_DIM, COL_BOTBAR);
             if (page == 0) {
-                s_bar_spr.drawString("1/2 SPC:PTT T:Tone ,//:Tn S:SB", 3, 4);
+                s_bar_spr.drawString("1/3 SPC:PTT 1/2:CQ K:VK Q:Log", 3, 4);
+            } else if (page == 1) {
+                s_bar_spr.drawString("2/3 T:Ton ,//:Tn ;/.:Stp S:SB", 3, 4);
             } else {
-                s_bar_spr.drawString("2/2 ;/.:Stp F:Flt [/]:Mic B:Bn", 3, 4);
+                s_bar_spr.drawString("3/3 F:Flt [/]:Mic B:Bn L:Lg", 3, 4);
             }
         }
     } else {
@@ -1261,21 +1279,22 @@ static void draw_overlay_contents(LovyanGFX& d, int ox, int oy, int ow, int oh) 
         d.setTextDatum(TL_DATUM);
         d.drawFastHLine(ox + 4, oy + 18, ow - 8, COL_BORDER);
 
-        char items[11][34];
+        char items[12][34];
         int total = ui_menu_tab_item_count(tab);
         if (tab == 0) {
-            // GEN: General / Display / Audio / Help
+            // GEN: General / Memory / Display / Audio / Help
             snprintf(items[0], 34, "Band     : %s", kBandPresets[g_app.cfg.band_idx].name);
             snprintf(items[1], 34, "Mode     : %s", mode_short_label(g_app.cfg.mode));
-            snprintf(items[2], 34, "WF Color : %s", wf_palette_name(g_app.cfg.wf_palette));
-            snprintf(items[3], 34, "WF Contr : %s (G:%u)", wf_contrast_name(g_app.cfg.wf_contrast), (unsigned)g_app.cfg.wf_gain);
-            snprintf(items[4], 34, "Bright   : %u%%", (unsigned)g_app.cfg.disp_brightness);
-            if (g_app.cfg.auto_dim_sec > 0) snprintf(items[5], 34, "Auto-Dim : %us Idle", (unsigned)g_app.cfg.auto_dim_sec);
-            else                            snprintf(items[5], 34, "Auto-Dim : OFF");
-            snprintf(items[6], 34, "RX Audio : %s (Spk/3.5mm)", g_app.cfg.rx_audio_mon ? "ON" : "OFF");
-            snprintf(items[7], 34, "Spk Vol  : %u%% (RX/Prac)", (unsigned)((g_app.cfg.spk_volume * 100U + 127U) / 255U));
-            snprintf(items[8], 34, "AlertBeep: %s (CQ/73)", g_app.cfg.alert_beep ? "ON" : "OFF");
-            snprintf(items[9], 34, "Keybindings Help");
+            snprintf(items[2], 34, "Memory Channels (M1-M8)");
+            snprintf(items[3], 34, "WF Color : %s", wf_palette_name(g_app.cfg.wf_palette));
+            snprintf(items[4], 34, "WF Contr : %s (G:%u)", wf_contrast_name(g_app.cfg.wf_contrast), (unsigned)g_app.cfg.wf_gain);
+            snprintf(items[5], 34, "Bright   : %u%%", (unsigned)g_app.cfg.disp_brightness);
+            if (g_app.cfg.auto_dim_sec > 0) snprintf(items[6], 34, "Auto-Dim : %us Idle", (unsigned)g_app.cfg.auto_dim_sec);
+            else                            snprintf(items[6], 34, "Auto-Dim : OFF");
+            snprintf(items[7], 34, "RX Audio : %s (Spk/3.5mm)", g_app.cfg.rx_audio_mon ? "ON" : "OFF");
+            snprintf(items[8], 34, "Spk Vol  : %u%% (RX/Prac)", (unsigned)((g_app.cfg.spk_volume * 100U + 127U) / 255U));
+            snprintf(items[9], 34, "AlertBeep: %s (CQ/73)", g_app.cfg.alert_beep ? "ON" : "OFF");
+            snprintf(items[10], 34, "Keybindings Help");
         } else if (tab == 1) {
             // FTx: FT8 / FT4 / WSPR
             const char* mod_s = ft8_engine_cq_mod_str(g_app.cfg.cq_modifier);
@@ -1294,41 +1313,45 @@ static void draw_overlay_contents(LovyanGFX& d, int ox, int oy, int ow, int oh) 
             snprintf(items[4], 34, "CW Speed : %u WPM", (unsigned)g_app.cfg.cw_wpm);
             snprintf(items[5], 34, "CW Pitch : %u Hz", (unsigned)g_app.cfg.cw_pitch_hz);
         } else if (tab == 3) {
-            // SSB: Dedicated Voice RX/TX Settings
+            // SSB: Voice Keyer, Log, Memory & Dedicated Voice RX/TX Settings
             static const char* kStepLbl[5] = { "100Hz", "500Hz", "1kHz", "5kHz", "10kHz" };
             static const char* kLpfLbl[3]  = { "1.8k LPF", "2.4k LPF", "2.8k LPF" };
             static const char* kCmpLbl[3]  = { "OFF", "Norm (3:1)", "DX (6:1)" };
             uint8_t sidx = (g_app.cfg.ssb_step_idx <= 4) ? g_app.cfg.ssb_step_idx : 2;
             uint8_t lidx = (g_app.cfg.ssb_lpf_mode <= 2) ? g_app.cfg.ssb_lpf_mode : 1;
             uint8_t cidx = (g_app.cfg.ssb_tx_comp <= 2) ? g_app.cfg.ssb_tx_comp : 1;
-            snprintf(items[0], 34, "Sideband : %s", g_app.ssb_usb ? "USB (MD2)" : "LSB (MD1)");
-            snprintf(items[1], 34, "Tune Step: %s", kStepLbl[sidx]);
-            snprintf(items[2], 34, "RX Filter: %s", kLpfLbl[lidx]);
-            snprintf(items[3], 34, "Mic Gain : %u%%", (unsigned)g_app.cfg.ssb_mic_gain);
-            snprintf(items[4], 34, "TX Comp  : %s", kCmpLbl[cidx]);
-            snprintf(items[5], 34, "TX EQ    : %s", g_app.cfg.ssb_tx_eq ? "DX (+4.5dB)" : "Flat");
-            snprintf(items[6], 34, "TX Gate  : %s", g_app.cfg.ssb_tx_gate ? "Adapt ON" : "OFF");
+            snprintf(items[0], 34, "Voice Keyer (CQ1/CQ2/Test)");
+            snprintf(items[1], 34, "Log SSB QSO (-> SD ADIF)");
+            snprintf(items[2], 34, "Memory Channels (M1-M8)");
+            snprintf(items[3], 34, "Sideband : %s", g_app.ssb_usb ? "USB (MD2)" : "LSB (MD1)");
+            snprintf(items[4], 34, "Tune Step: %s", kStepLbl[sidx]);
+            snprintf(items[5], 34, "RX Filter: %s", kLpfLbl[lidx]);
+            snprintf(items[6], 34, "Mic Gain : %u%%", (unsigned)g_app.cfg.ssb_mic_gain);
+            snprintf(items[7], 34, "TX Comp  : %s", kCmpLbl[cidx]);
+            snprintf(items[8], 34, "TX EQ    : %s", g_app.cfg.ssb_tx_eq ? "DX (+4.5dB)" : "Flat");
+            snprintf(items[9], 34, "TX Gate  : %s", g_app.cfg.ssb_tx_gate ? "Adapt ON" : "OFF");
         } else {
-            // STA: Station / Clock / Protection / Log / Stats
+            // STA: Station / GPS Source / Clock / Protection / Log / Stats
             char dstr[10] = {};
             bool has_dt = time_sync_format_date(dstr, sizeof(dstr));
             snprintf(items[0], 34, "Callsign : %s", g_app.cfg.callsign);
             snprintf(items[1], 34, "Grid     : %s", g_app.cfg.grid);
-            snprintf(items[2], 34, "Sync QMX+ GPS (TM/GP;)");
-            snprintf(items[3], 34, "Set UTC Time Manually");
-            snprintf(items[4], 34, "UTC Date : %s%s",
+            snprintf(items[2], 34, "GPS Src  : %s", cap_gps_source_label(g_app.cfg.gps_source));
+            snprintf(items[3], 34, "Sync GPS Time & Date");
+            snprintf(items[4], 34, "Set UTC Time Manually");
+            snprintf(items[5], 34, "UTC Date : %s%s",
                      has_dt ? dstr : (g_app.cfg.qso_date[0] ? g_app.cfg.qso_date : "Not Set"),
-                     g_app.date_from_qmx ? " GPS" : (g_app.date_synced ? " OK" : ""));
+                     g_app.time_from_cap ? " CAP" : (g_app.date_from_qmx ? " GPS" : (g_app.date_synced ? " OK" : "")));
             if (g_app.cfg.swr_limit_x100 > 0) {
-                snprintf(items[5], 34, "SWR Guard: %u.%02u:1",
+                snprintf(items[6], 34, "SWR Guard: %u.%02u:1",
                          (unsigned)(g_app.cfg.swr_limit_x100 / 100),
                          (unsigned)(g_app.cfg.swr_limit_x100 % 100));
             } else {
-                snprintf(items[5], 34, "SWR Guard: OFF");
+                snprintf(items[6], 34, "SWR Guard: OFF");
             }
-            snprintf(items[6], 34, "View QSO Log (%lu)", (unsigned long)g_app.qso_logged_count);
-            snprintf(items[7], 34, "QSO Stats (Band/Mode)");
-            snprintf(items[8], 34, "USB Host Diagnostics");
+            snprintf(items[7], 34, "View QSO Log (%lu)", (unsigned long)g_app.qso_logged_count);
+            snprintf(items[8], 34, "QSO Stats (Band/Mode)");
+            snprintf(items[9], 34, "USB Host Diagnostics");
         }
 
         int cur = g_app.menu_cursor;
@@ -1422,7 +1445,8 @@ static void draw_overlay_contents(LovyanGFX& d, int ox, int oy, int ow, int oh) 
     }
     else if (g_app.overlay == UiOverlay::CW_LOG_QSO) {
         d.setTextColor(COL_CYAN, 0x0861);
-        d.drawString("LOG CW QSO -> /qmx_log.adi", ox + 8, oy + 5);
+        d.drawString(g_app.qso_log_is_ssb ? "LOG SSB QSO -> /Mini-QMX-ADV"
+                                          : "LOG CW QSO  -> /Mini-QMX-ADV", ox + 8, oy + 5);
         d.drawFastHLine(ox + 4, oy + 15, ow - 8, COL_BORDER);
 
         const char* labels[3] = { "DX Call :", "RST Snt :", "RST Rcv :" };
@@ -1441,6 +1465,89 @@ static void draw_overlay_contents(LovyanGFX& d, int ox, int oy, int ow, int oh) 
         }
         d.setTextColor(COL_DIM, 0x0861);
         d.drawString("[TAB] Next  [ENT] Save  [`] Esc", ox + 16, oy + 83);
+    }
+    else if (g_app.overlay == UiOverlay::VOICE_KEYER) {
+        d.setTextColor(COL_CYAN, 0x0861);
+        d.drawString("SSB VOICE KEYER (/Mini-QMX-ADV)", ox + 8, oy + 5);
+        d.drawFastHLine(ox + 4, oy + 15, ow - 8, COL_BORDER);
+
+        int cur = g_app.menu_cursor;
+        if (cur < 0) cur = 0;
+        if (cur > 2) cur = 2;
+        g_app.menu_cursor = cur;
+
+        float d1 = ssb_vk_get_duration_sec(0);
+        float d2 = ssb_vk_get_duration_sec(1);
+        char rows[3][36];
+        if (d1 > 0.05f) snprintf(rows[0], 36, "1: CQ1  (%.1fs)  [ENT:TX R:Rec]", d1);
+        else            snprintf(rows[0], 36, "1: CQ1  (Empty)  [R:Record]");
+        if (d2 > 0.05f) snprintf(rows[1], 36, "2: CQ2  (%.1fs)  [ENT:TX R:Rec]", d2);
+        else            snprintf(rows[1], 36, "2: CQ2  (Empty)  [R:Record]");
+        snprintf(rows[2], 36, "3: Mic DSP Test (3s -> Spk)");
+
+        for (int i = 0; i < 3; ++i) {
+            int y = oy + 21 + i * 16;
+            bool sel = (i == cur);
+            if (sel) d.fillRect(ox + 4, y - 2, ow - 8, 14, COL_SEL_BG);
+            d.setTextColor(sel ? COL_YELLOW : COL_GREEN, sel ? COL_SEL_BG : 0x0861);
+            d.drawString(rows[i], ox + 8, y);
+        }
+
+        uint8_t vk = g_app.ssb_vk_state;
+        if (vk != 0) {
+            const char* st_txt = (vk == 1) ? "REC CQ1 (NO RF) - SPC Stop" :
+                                 (vk == 2) ? "REC CQ2 (NO RF) - SPC Stop" :
+                                 (vk == 3) ? "TX CQ1 ACTIVE - SPC Stop" :
+                                 (vk == 4) ? "TX CQ2 ACTIVE - SPC Stop" :
+                                 (vk == 5) ? "MIC TEST: SPEAK NOW (3s)..." :
+                                             "PLAYING BACK MIC DSP TEST...";
+            d.fillRect(ox + 4, oy + 69, ow - 8, 12, (vk == 3 || vk == 4) ? 0x6000 : 0x0320);
+            d.setTextColor(TFT_WHITE, (vk == 3 || vk == 4) ? 0x6000 : 0x0320);
+            d.drawString(st_txt, ox + 10, oy + 71);
+        } else {
+            d.setTextColor(COL_DIM, 0x0861);
+            d.drawString("SD 12kHz DSP PCM (No RF on Rec/Test)", ox + 6, oy + 71);
+        }
+        d.drawFastHLine(ox + 4, oy + 84, ow - 8, COL_BORDER);
+        d.setTextColor(COL_DIM, 0x0861);
+        d.drawString("[ENT]Play/Tst [R]Rec [DEL]Clr", ox + 10, oy + 87);
+    }
+    else if (g_app.overlay == UiOverlay::MEM_CHANNELS) {
+        d.setTextColor(COL_CYAN, 0x0861);
+        d.drawString("MEMORY CHANNELS (M1 - M8)", ox + 8, oy + 5);
+        d.drawFastHLine(ox + 4, oy + 15, ow - 8, COL_BORDER);
+
+        int cur = g_app.menu_cursor;
+        if (cur < 0) cur = 0;
+        if (cur >= NUM_MEM_CHANNELS) cur = NUM_MEM_CHANNELS - 1;
+        g_app.menu_cursor = cur;
+
+        int top = (cur >= 5) ? (cur - 4) : 0;
+        for (int i = 0; i < 5 && (top + i) < NUM_MEM_CHANNELS; ++i) {
+            int idx = top + i;
+            int y = oy + 19 + i * 13;
+            bool sel = (idx == cur);
+            if (sel) d.fillRect(ox + 4, y - 1, ow - 8, 12, COL_SEL_BG);
+            const MemChannel& mc = g_app.cfg.mem[idx];
+            char row[38];
+            if (mc.valid) {
+                OpMode mm = (mc.mode <= (uint8_t)OpMode::SSB) ? (OpMode)mc.mode : OpMode::FT8;
+                const char* ml = (mm == OpMode::SSB) ? (mc.ssb_usb ? "USB" : "LSB") : mode_short_label(mm);
+                snprintf(row, sizeof(row), "M%d: %2lu.%04lu MHz  %-4s",
+                         idx + 1,
+                         (unsigned long)(mc.freq_hz / 1000000UL),
+                         (unsigned long)((mc.freq_hz % 1000000UL) / 100UL),
+                         ml);
+            } else {
+                snprintf(row, sizeof(row), "M%d: --- (Empty)", idx + 1);
+            }
+            d.setTextColor(sel ? COL_YELLOW : (mc.valid ? COL_GREEN : COL_DIM),
+                           sel ? COL_SEL_BG : 0x0861);
+            d.drawString(row, ox + 10, y + 1);
+        }
+        d.drawFastHLine(ox + 4, oy + 84, ow - 8, COL_BORDER);
+        d.setTextColor(COL_DIM, 0x0861);
+        d.drawString("[ENT]Load  [S]Save  [DEL]Clear", ox + 12, oy + 87);
     }
     else if (g_app.overlay == UiOverlay::VIEW_LOG) {
         char hdr[38];
@@ -1510,17 +1617,11 @@ static void draw_overlay_contents(LovyanGFX& d, int ox, int oy, int ow, int oh) 
             d.drawString("No QSOs logged in /qmx_log.adi", ox + 16, oy + 42);
         } else {
             char mline[40];
-            if (s_qso_stats.other > 0) {
-                snprintf(mline, sizeof(mline), "FT8:%lu  FT4:%lu  CW:%lu  Oth:%lu",
-                         (unsigned long)s_qso_stats.ft8, (unsigned long)s_qso_stats.ft4,
-                         (unsigned long)s_qso_stats.cw,  (unsigned long)s_qso_stats.other);
-            } else {
-                snprintf(mline, sizeof(mline), "FT8: %-4lu  FT4: %-4lu  CW: %-4lu",
-                         (unsigned long)s_qso_stats.ft8, (unsigned long)s_qso_stats.ft4,
-                         (unsigned long)s_qso_stats.cw);
-            }
+            snprintf(mline, sizeof(mline), "FT8:%lu FT4:%lu CW:%lu SSB:%lu",
+                     (unsigned long)s_qso_stats.ft8, (unsigned long)s_qso_stats.ft4,
+                     (unsigned long)s_qso_stats.cw,  (unsigned long)s_qso_stats.ssb);
             d.setTextColor(COL_YELLOW, 0x0861);
-            d.drawString(mline, ox + 10, oy + 20);
+            d.drawString(mline, ox + 8, oy + 20);
             d.drawFastHLine(ox + 4, oy + 31, ow - 8, COL_BORDER);
 
             // Up to 9 active bands arranged in a crisp 3x3 grid
@@ -1619,7 +1720,7 @@ static void draw_overlay_contents(LovyanGFX& d, int ox, int oy, int ow, int oh) 
         d.drawString("CW : Fn+ C:Vw T:ZB R:Rec S:Sq", ox + 6, oy + 67);
         d.drawString("WSPR: T:Arm P:dBm O:Hop F:Clr", ox + 6, oy + 77);
         d.setTextColor(COL_GREEN, 0x0861);
-        d.drawString("SSB: SPC:PTT T:2Ton [/]:Mic S:SB", ox + 6, oy + 87);
+        d.drawString("SSB: SPC:PTT 1/2:CQ K:VK Q:Log", ox + 6, oy + 87);
     }
 }
 
@@ -1695,11 +1796,11 @@ void ui_apply_brightness() {
 
 int ui_menu_tab_item_count(uint8_t tab) {
     switch ((tab < 5U) ? tab : 0U) {
-        case 0:  return 10; // GEN
+        case 0:  return 11; // GEN
         case 1:  return 6;  // FTx
         case 2:  return 6;  // CW
-        case 3:  return 7;  // SSB
-        default: return 9;  // STA
+        case 3:  return 10; // SSB
+        default: return 10; // STA
     }
 }
 
@@ -1732,12 +1833,14 @@ void ui_render_frame() {
         uint8_t dummy[SCREEN_W];
         while (audio_dsp_pop_waterfall_row(dummy)) {}
 
-        // Live refresh USB_DIAG at 4 Hz so plug/unplug & packet counters update visibly
+        // Live refresh USB_DIAG (4 Hz) or VOICE_KEYER while recording/playing
         static uint32_t s_last_diag_ms = 0;
-        bool diag_tick = (g_app.overlay == UiOverlay::USB_DIAG && (millis() - s_last_diag_ms) >= 250);
-        if (diag_tick) s_last_diag_ms = millis();
+        bool live_tick = ((g_app.overlay == UiOverlay::USB_DIAG ||
+                           (g_app.overlay == UiOverlay::VOICE_KEYER && g_app.ssb_vk_state != 0)) &&
+                          (millis() - s_last_diag_ms) >= 250);
+        if (live_tick) s_last_diag_ms = millis();
 
-        if (g_app.overlay != s_last_overlay || g_app.ui_dirty || diag_tick) {
+        if (g_app.overlay != s_last_overlay || g_app.ui_dirty || live_tick) {
             s_last_overlay = g_app.overlay;
             g_app.ui_dirty = false;
             draw_overlay();

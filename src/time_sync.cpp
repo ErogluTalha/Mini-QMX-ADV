@@ -72,7 +72,7 @@ void time_sync_init() {
     s_offset_us = -esp_timer_get_time();
 }
 
-void time_sync_set_utc(int hh, int mm, int ss, int ms, bool from_qmx) {
+void time_sync_set_utc(int hh, int mm, int ss, int ms, bool from_qmx, bool from_cap) {
     if (hh < 0) hh = 0; if (hh > 23) hh = 23;
     if (mm < 0) mm = 0; if (mm > 59) mm = 59;
     if (ss < 0) ss = 0; if (ss > 59) ss = 59;
@@ -88,6 +88,7 @@ void time_sync_set_utc(int hh, int mm, int ss, int ms, bool from_qmx) {
     app_state_lock();
     g_app.time_synced   = true;
     g_app.time_from_qmx = from_qmx;
+    g_app.time_from_cap = from_cap;
     app_state_unlock();
 }
 
@@ -110,6 +111,7 @@ void time_sync_snap_slot(float slot_sec) {
     app_state_lock();
     g_app.time_synced   = true;
     g_app.time_from_qmx = false;
+    g_app.time_from_cap = false;
     app_state_unlock();
 }
 

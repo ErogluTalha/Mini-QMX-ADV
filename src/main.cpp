@@ -15,6 +15,7 @@
 #include "ft8_engine.h"
 #include "wspr_engine.h"
 #include "ssb_tx_engine.h"
+#include "cap_gps.h"
 #include "ui_display.h"
 
 AppState g_app = {};
@@ -113,15 +114,22 @@ static void open_edit_overlay(UiOverlay ov, const char* initial) {
     app_state_unlock();
 }
 
-static void open_cw_log_overlay() {
+static void open_qso_log_overlay(bool is_ssb) {
     app_state_lock();
     g_app.cw_log_call[0] = '\0';
-    strcpy(g_app.cw_log_rst_s, "599");
-    strcpy(g_app.cw_log_rst_r, "599");
-    g_app.cw_log_field = 0;
-    g_app.overlay      = UiOverlay::CW_LOG_QSO;
-    g_app.ui_dirty     = true;
+    strcpy(g_app.cw_log_rst_s, is_ssb ? "59" : "599");
+    strcpy(g_app.cw_log_rst_r, is_ssb ? "59" : "599");
+    g_app.cw_log_field   = 0;
+    g_app.qso_log_is_ssb = is_ssb;
+    g_app.overlay        = UiOverlay::CW_LOG_QSO;
+    g_app.ui_dirty       = true;
     app_state_unlock();
+}
+
+static void sync_gps_now() {
+    if (!cap_gps_force_sync_toast()) {
+        qmx_cat_sync_time_from_qmx();
+    }
 }
 
 static void open_view_log_overlay() {
@@ -260,7 +268,7 @@ static void handle_menu_select() {
     int8_t  cur = g_app.menu_cursor;
 
     if (tab == 0) {
-        // GEN: Band, Mode, WF Color, WF Contr, Bright, Auto-Dim, RX Audio, Spk Vol, AlertBeep
+        // GEN: Band, Mode, Memory Channels, WF Color, WF Contr, Bright, Auto-Dim, RX Audio, Spk Vol, AlertBeep, Help
         switch (cur) {
             case 0:
                 g_app.overlay     = UiOverlay::SELECT_BAND;
@@ -271,12 +279,16 @@ static void handle_menu_select() {
                 cycle_mode();
                 break;
             case 2:
-                cycle_wf_palette();
+                g_app.overlay     = UiOverlay::MEM_CHANNELS;
+                g_app.menu_cursor = 0;
                 break;
             case 3:
+                cycle_wf_palette();
+                break;
+            case 4:
                 cycle_wf_contrast();
                 break;
-            case 4: {
+            case 5: {
                 uint8_t b = g_app.cfg.disp_brightness;
                 uint8_t nb = (b < 40) ? 50 : (b < 65) ? 75 : (b < 90) ? 100 : 25;
                 g_app.cfg.disp_brightness = nb;
@@ -288,7 +300,7 @@ static void handle_menu_select() {
                 app_set_toast(bt, 1500);
                 break;
             }
-            case 5: {
+            case 6: {
                 uint8_t d = g_app.cfg.auto_dim_sec;
                 uint8_t nd = (d == 0) ? 30 : (d == 30) ? 60 : (d == 60) ? 120 : 0;
                 g_app.cfg.auto_dim_sec = nd;
@@ -299,10 +311,10 @@ static void handle_menu_select() {
                 app_set_toast(dt, 1600);
                 break;
             }
-            case 6:
+            case 7:
                 toggle_rx_audio();
                 break;
-            case 7: {
+            case 8: {
                 if (g_app.cfg.spk_volume < 32)       g_app.cfg.spk_volume = 64;
                 else if (g_app.cfg.spk_volume < 96)  g_app.cfg.spk_volume = 128;
                 else if (g_app.cfg.spk_volume < 160) g_app.cfg.spk_volume = 192;
@@ -316,13 +328,13 @@ static void handle_menu_select() {
                 app_set_toast(vt, 1500);
                 break;
             }
-            case 8:
+            case 9:
                 g_app.cfg.alert_beep = !g_app.cfg.alert_beep;
                 storage_save_config(&g_app.cfg);
                 if (g_app.cfg.alert_beep) cw_engine_alert_beep(false);
                 app_set_toast(g_app.cfg.alert_beep ? "Alert Beep: ON" : "Alert Beep: OFF", 1600);
                 break;
-            case 9:
+            case 10:
                 g_app.overlay = UiOverlay::HELP;
                 break;
             default:
@@ -368,7 +380,7 @@ static void handle_menu_select() {
                 g_app.menu_cursor = 0;
                 break;
             case 1:
-                open_cw_log_overlay();
+                open_qso_log_overlay(false);
                 break;
             case 2:
                 cycle_cw_view();
@@ -404,17 +416,28 @@ static void handle_menu_select() {
                 break;
         }
     } else if (tab == 3) {
-        // SSB: Sideband, Tune Step, RX Filter, Mic Gain, TX Comp, TX EQ, TX Gate
+        // SSB: Voice Keyer, Log SSB QSO, Memory Channels, Sideband, Tune Step, RX Filter, Mic Gain, TX Comp, TX EQ, TX Gate
         static const char* kStepLbls[5] = { "100Hz", "500Hz", "1kHz", "5kHz", "10kHz" };
         static const char* kLpfLbls[3]  = { "1.8 kHz", "2.4 kHz", "2.8 kHz" };
         switch (cur) {
-            case 0: {
+            case 0:
+                g_app.overlay     = UiOverlay::VOICE_KEYER;
+                g_app.menu_cursor = 0;
+                break;
+            case 1:
+                open_qso_log_overlay(true);
+                break;
+            case 2:
+                g_app.overlay     = UiOverlay::MEM_CHANNELS;
+                g_app.menu_cursor = 0;
+                break;
+            case 3: {
                 bool next_usb = !g_app.ssb_usb;
                 qmx_cat_set_ssb_sideband(next_usb);
                 app_set_toast(next_usb ? "Sideband: USB (MD2)" : "Sideband: LSB (MD1)", 1600);
                 break;
             }
-            case 1: {
+            case 4: {
                 uint8_t sidx = (g_app.cfg.ssb_step_idx <= 4) ? g_app.cfg.ssb_step_idx : 2;
                 g_app.cfg.ssb_step_idx = (uint8_t)((sidx + 1U) % 5U);
                 storage_save_config(&g_app.cfg);
@@ -423,7 +446,7 @@ static void handle_menu_select() {
                 app_set_toast(st, 1500);
                 break;
             }
-            case 2: {
+            case 5: {
                 uint8_t nf = (uint8_t)((g_app.cfg.ssb_lpf_mode + 1U) % 3U);
                 g_app.cfg.ssb_lpf_mode = nf;
                 audio_dsp_set_ssb_lpf(nf);
@@ -433,7 +456,7 @@ static void handle_menu_select() {
                 app_set_toast(ft, 1600);
                 break;
             }
-            case 3: {
+            case 6: {
                 uint8_t ng = (uint8_t)(g_app.cfg.ssb_mic_gain + 25U);
                 if (ng > SSB_MIC_GAIN_MAX) ng = SSB_MIC_GAIN_MIN;
                 g_app.cfg.ssb_mic_gain = ng;
@@ -443,20 +466,20 @@ static void handle_menu_select() {
                 app_set_toast(mt, 1500);
                 break;
             }
-            case 4: {
+            case 7: {
                 g_app.cfg.ssb_tx_comp = (uint8_t)((g_app.cfg.ssb_tx_comp + 1U) % 3U);
                 storage_save_config(&g_app.cfg);
                 static const char* kCT[3] = { "SSB Comp: OFF", "SSB Comp: Norm (3:1)", "SSB Comp: DX (6:1)" };
                 app_set_toast(kCT[g_app.cfg.ssb_tx_comp], 1800);
                 break;
             }
-            case 5: {
+            case 8: {
                 g_app.cfg.ssb_tx_eq = g_app.cfg.ssb_tx_eq ? 0 : 1;
                 storage_save_config(&g_app.cfg);
                 app_set_toast(g_app.cfg.ssb_tx_eq ? "SSB TX EQ: DX (+4.5dB)" : "SSB TX EQ: Flat", 1800);
                 break;
             }
-            case 6: {
+            case 9: {
                 g_app.cfg.ssb_tx_gate = !g_app.cfg.ssb_tx_gate;
                 storage_save_config(&g_app.cfg);
                 app_set_toast(g_app.cfg.ssb_tx_gate ? "SSB Gate: Adapt ON" : "SSB Gate: OFF", 1600);
@@ -467,15 +490,24 @@ static void handle_menu_select() {
                 break;
         }
     } else {
-        // STA: Callsign, Grid, Sync GPS, Set UTC Time, UTC Date, SWR Guard, View Log, QSO Stats, USB Diag
+        // STA: Callsign, Grid, GPS Source, Sync GPS, Set UTC Time, UTC Date, SWR Guard, View Log, QSO Stats, USB Diag
         switch (cur) {
             case 0: open_edit_overlay(UiOverlay::EDIT_CALLSIGN, g_app.cfg.callsign); break;
             case 1: open_edit_overlay(UiOverlay::EDIT_GRID, g_app.cfg.grid); break;
-            case 2:
-                g_app.overlay = UiOverlay::NONE;
-                qmx_cat_sync_time_from_qmx();
+            case 2: {
+                g_app.cfg.gps_source = (uint8_t)((g_app.cfg.gps_source + 1U) % 3U);
+                cap_gps_apply_config();
+                storage_save_config(&g_app.cfg);
+                char gt[32];
+                snprintf(gt, sizeof(gt), "GPS Src: %s", cap_gps_source_label(g_app.cfg.gps_source));
+                app_set_toast(gt, 2000);
                 break;
-            case 3: {
+            }
+            case 3:
+                g_app.overlay = UiOverlay::NONE;
+                sync_gps_now();
+                break;
+            case 4: {
                 int hh, mm, ss, ms;
                 time_sync_get_hms(&hh, &mm, &ss, &ms);
                 char tbuf[8];
@@ -483,7 +515,7 @@ static void handle_menu_select() {
                 open_edit_overlay(UiOverlay::EDIT_TIME, tbuf);
                 break;
             }
-            case 4: {
+            case 5: {
                 char dbuf[10] = {};
                 if (!time_sync_format_date(dbuf, sizeof(dbuf))) {
                     strncpy(dbuf, g_app.cfg.qso_date, sizeof(dbuf) - 1);
@@ -491,7 +523,7 @@ static void handle_menu_select() {
                 open_edit_overlay(UiOverlay::EDIT_DATE, dbuf);
                 break;
             }
-            case 5: {
+            case 6: {
                 // Cycle SWR Guard: 2.00 -> 2.50 -> 3.00 -> OFF -> 2.00
                 uint16_t lim = g_app.cfg.swr_limit_x100;
                 uint16_t nxt = (lim == 200) ? 250 : (lim == 250) ? 300 : (lim == 300) ? 0 : 200;
@@ -503,13 +535,13 @@ static void handle_menu_select() {
                 app_set_toast(st, 1800);
                 break;
             }
-            case 6:
+            case 7:
                 open_view_log_overlay();
                 break;
-            case 7:
+            case 8:
                 open_qso_stats_overlay();
                 break;
-            case 8:
+            case 9:
                 g_app.overlay = UiOverlay::USB_DIAG;
                 break;
             default:
@@ -535,7 +567,8 @@ static void handle_cw_log_input(const Keyboard_Class::KeysState& st, char first_
         if (strlen(g_app.cw_log_call) >= 3) {
             g_app.overlay = UiOverlay::NONE;
             storage_log_qso_adif(g_app.cw_log_call, "", g_app.radio_freq_hz,
-                                 "CW", g_app.cw_log_rst_s, g_app.cw_log_rst_r);
+                                 g_app.qso_log_is_ssb ? "SSB" : "CW",
+                                 g_app.cw_log_rst_s, g_app.cw_log_rst_r);
         } else {
             app_set_toast("Enter DX Callsign!", 1600);
         }
@@ -581,7 +614,7 @@ static void handle_keyboard() {
             ui_apply_brightness();
             return;
         }
-        qmx_cat_sync_time_from_qmx();
+        sync_gps_now();
         return;
     }
 
@@ -605,6 +638,12 @@ static void handle_keyboard() {
     // --- Modal Overlay Input Handling ---
     if (g_app.overlay != UiOverlay::NONE) {
         if (is_esc) {
+            if (g_app.overlay == UiOverlay::VOICE_KEYER && g_app.ssb_vk_state != 0) {
+                ssb_vk_stop();
+                app_set_toast("Voice Keyer Stopped", 1500);
+                g_app.ui_dirty = true;
+                return;
+            }
             bool was_qso_date = (g_app.overlay == UiOverlay::PROMPT_QSO_DATE);
             bool was_menu     = (g_app.overlay == UiOverlay::MENU);
             g_app.overlay  = UiOverlay::NONE;
@@ -706,12 +745,14 @@ static void handle_keyboard() {
             }
         }
 
-        // Scrollable list overlays with wrap-around: MENU, SELECT_BAND, CW_MACROS, VIEW_LOG
+        // Scrollable list overlays with wrap-around: MENU, SELECT_BAND, CW_MACROS, VOICE_KEYER, MEM_CHANNELS, VIEW_LOG
         if (first_ch == ';' || first_ch == '.') {
             int max_items = 0;
             if (g_app.overlay == UiOverlay::MENU)             max_items = ui_menu_tab_item_count(g_app.menu_tab);
             else if (g_app.overlay == UiOverlay::SELECT_BAND) max_items = (int)kNumBands;
             else if (g_app.overlay == UiOverlay::CW_MACROS)   max_items = 4;
+            else if (g_app.overlay == UiOverlay::VOICE_KEYER) max_items = 3;
+            else if (g_app.overlay == UiOverlay::MEM_CHANNELS)max_items = NUM_MEM_CHANNELS;
             else if (g_app.overlay == UiOverlay::VIEW_LOG)    max_items = ui_log_view_count();
 
             if (max_items > 0) {
@@ -727,6 +768,107 @@ static void handle_keyboard() {
             }
             g_app.log_del_confirm = -1;
             g_app.ui_dirty = true;
+            return;
+        }
+        if (g_app.overlay == UiOverlay::VOICE_KEYER) {
+            char lc = (char)tolower((unsigned char)first_ch);
+            if (lc == ' ' && g_app.ssb_vk_state != 0) {
+                ssb_vk_stop();
+                app_set_toast("Voice Keyer Stopped", 1500);
+                g_app.ui_dirty = true;
+                return;
+            }
+            if (lc == 'r' && (g_app.menu_cursor == 0 || g_app.menu_cursor == 1)) {
+                ssb_vk_start_record((uint8_t)g_app.menu_cursor);
+                g_app.ui_dirty = true;
+                return;
+            }
+            if (st.del && (g_app.menu_cursor == 0 || g_app.menu_cursor == 1)) {
+                if (ssb_vk_delete((uint8_t)g_app.menu_cursor)) {
+                    app_set_toast(g_app.menu_cursor == 1 ? "CQ2 Deleted" : "CQ1 Deleted", 1600);
+                } else {
+                    app_set_toast("Slot Already Empty", 1400);
+                }
+                g_app.ui_dirty = true;
+                return;
+            }
+            if (st.enter) {
+                if (g_app.menu_cursor == 0 || g_app.menu_cursor == 1) {
+                    uint8_t slot = (uint8_t)g_app.menu_cursor;
+                    g_app.overlay = UiOverlay::NONE;
+                    if (g_app.cfg.mode != OpMode::SSB) {
+                        g_app.cfg.mode = OpMode::SSB;
+                        apply_band_and_mode(true);
+                    }
+                    ssb_vk_start_play(slot);
+                } else {
+                    ssb_vk_start_mic_test();
+                }
+                g_app.ui_dirty = true;
+                return;
+            }
+            return;
+        }
+        if (g_app.overlay == UiOverlay::MEM_CHANNELS) {
+            char lc = (char)tolower((unsigned char)first_ch);
+            int idx = g_app.menu_cursor;
+            if (idx < 0 || idx >= NUM_MEM_CHANNELS) idx = 0;
+            if (lc == 's') {
+                MemChannel& mc = g_app.cfg.mem[idx];
+                mc.freq_hz = g_app.radio_freq_hz;
+                mc.mode    = (uint8_t)g_app.cfg.mode;
+                mc.ssb_usb = g_app.ssb_usb ? 1 : 0;
+                mc.valid   = 1;
+                storage_save_config(&g_app.cfg);
+                char mt[32];
+                snprintf(mt, sizeof(mt), "Saved M%d: %lu.%03lu",
+                         idx + 1, (unsigned long)(mc.freq_hz / 1000000UL),
+                         (unsigned long)((mc.freq_hz % 1000000UL) / 1000UL));
+                app_set_toast(mt, 1800);
+                g_app.ui_dirty = true;
+                return;
+            }
+            if (st.del) {
+                memset(&g_app.cfg.mem[idx], 0, sizeof(MemChannel));
+                storage_save_config(&g_app.cfg);
+                char mt[24];
+                snprintf(mt, sizeof(mt), "Cleared M%d", idx + 1);
+                app_set_toast(mt, 1500);
+                g_app.ui_dirty = true;
+                return;
+            }
+            if (st.enter) {
+                const MemChannel mc = g_app.cfg.mem[idx];
+                if (!mc.valid) {
+                    app_set_toast("Slot Empty! Press S to Save", 1800);
+                    return;
+                }
+                g_app.overlay = UiOverlay::NONE;
+                OpMode target_mode = (mc.mode <= (uint8_t)OpMode::SSB) ? (OpMode)mc.mode : OpMode::SSB;
+                g_app.cfg.mode = target_mode;
+                apply_band_and_mode(false);
+                g_app.radio_freq_hz = mc.freq_hz;
+                if (target_mode == OpMode::SSB) {
+                    g_app.ssb_usb = (mc.ssb_usb != 0);
+                }
+                if (qmx_usb_is_cat_ready()) {
+                    qmx_cat_set_mode(target_mode);
+                    delay(20);
+                    qmx_cat_set_freq(mc.freq_hz);
+                    if (target_mode == OpMode::CW) {
+                        delay(20);
+                        qmx_cat_set_cw_wpm(g_app.cfg.cw_wpm);
+                    }
+                }
+                storage_request_save_config();
+                char mt[32];
+                snprintf(mt, sizeof(mt), "Loaded M%d (%lu.%03lu)",
+                         idx + 1, (unsigned long)(mc.freq_hz / 1000000UL),
+                         (unsigned long)((mc.freq_hz % 1000000UL) / 1000UL));
+                app_set_toast(mt, 1800);
+                g_app.ui_dirty = true;
+                return;
+            }
             return;
         }
         if (st.del && g_app.overlay == UiOverlay::VIEW_LOG && g_app.qso_logged_count > 0) {
@@ -838,7 +980,7 @@ static void handle_keyboard() {
             g_app.overlay     = UiOverlay::SELECT_BAND;
             g_app.menu_cursor = (int8_t)g_app.cfg.band_idx;
         } else if (c == 'g') {
-            qmx_cat_sync_time_from_qmx();
+            sync_gps_now();
         } else if (c == 'v') {
             toggle_rx_audio();
         } else if (c == 'l') {
@@ -1090,6 +1232,19 @@ static void handle_keyboard() {
                 app_set_toast(ft, 1600);
                 break;
             }
+            case 'k':
+                g_app.overlay     = UiOverlay::VOICE_KEYER;
+                g_app.menu_cursor = 0;
+                break;
+            case 'q':
+                open_qso_log_overlay(true);
+                break;
+            case '1':
+                ssb_vk_start_play(0);
+                break;
+            case '2':
+                ssb_vk_start_play(1);
+                break;
             default:
                 break;
         }
@@ -1141,7 +1296,7 @@ static void handle_keyboard() {
                 }
             }
         } else if (c == 'q') {
-            open_cw_log_overlay();
+            open_qso_log_overlay(false);
         } else if (c == ';') {
             if (g_app.cfg.cw_wpm + 2 <= CW_MAX_WPM) {
                 g_app.cfg.cw_wpm += 2;
@@ -1274,6 +1429,7 @@ void setup() {
     bool ft8_ok  = ft8_engine_init();
     wspr_engine_init();
     ssb_tx_engine_init();
+    cap_gps_init();
 
     xTaskCreatePinnedToCore(cat_poll_task, "qmx_cat", 3072, nullptr, 1, nullptr, 1);
 
@@ -1299,6 +1455,7 @@ void setup() {
 
 void loop() {
     handle_keyboard();
+    cap_gps_poll();
     storage_poll_save(&g_app.cfg);
 
     static uint32_t last_frame_ms = 0;

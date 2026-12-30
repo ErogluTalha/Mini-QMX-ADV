@@ -14,20 +14,22 @@ A standalone, **M5Launcher-compatible** amateur radio transceiver controller for
 
 ---
 
-## Screen Previews *(240×135 IPS — v1.4.0)*
+## Screen Previews *(240×135 IPS — v1.5.0)*
 
-### Mode & Statistics Views
-| FT8 Mode *(Classic WF + Distance/Azimuth + Filter)* | CW Mode *(Decoder + Live TX WPM + Keyer)* |
+### Mode & Field Views
+| FT8 Mode *(Classic WF + Distance/Azimuth + Filter)* | SSB Hybrid Mode *(VFO + 24-Seg Peak-Hold S-Meter)* |
 | :---: | :---: |
-| ![FT8 Mode](docs/screenshots/01_ft8_qso.png) | ![CW Mode](docs/screenshots/02_cw_decoder.png) |
-| **WSPR-2 Beacon *(TX Pause + Band Hopping + SWR)*** | **QSO Statistics *(Mode & Band Breakdown)*** |
+| ![FT8 Mode](docs/screenshots/01_ft8_qso.png) | ![SSB Mode](docs/screenshots/09_ssb_hybrid.png) |
+| **CW Zero-Beat *(5-Ch Goertzel Needle + Dot/Dash Tape)*** | **SSB Voice Keyer *(SD CQ1/CQ2 + 3s Mic DSP Test)*** |
+| ![CW Zero-Beat](docs/screenshots/12_cw_zerobeat.png) | ![Voice Keyer](docs/screenshots/11_voice_keyer.png) |
+| **WSPR-2 Beacon *(TX Pause + Band Hopping + SWR)*** | **QSO Statistics *(FT8 / FT4 / CW / SSB + Bands)*** |
 | ![WSPR Mode](docs/screenshots/03_wspr_beacon.png) | ![QSO Stats](docs/screenshots/08_qso_stats.png) |
 
-### Categorized Settings Menu *(5 Tabs in v1.4.0: `GEN | FTx | CW | SSB | STA`)*
-| `GEN` *(General, Waterfall, Brightness & Audio)* | `FTx` *(FT8/FT4, Filter, Auto-DT & WSPR Hop)* |
+### 5-Tab Categorized Settings Menu (`GEN | FTx | CW | SSB | STA`)
+| `GEN` *(General, Memory M1–M8 & Audio)* | `SSB` *(Voice Keyer, Log, DSP & Filters)* |
 | :---: | :---: |
-| ![Menu GEN](docs/screenshots/04_menu_gen.png) | ![Menu FTx](docs/screenshots/05_menu_ftx.png) |
-| **`CW` *(Macros, CW Log, Speed & Pitch)*** | **`STA` *(Station, GPS, SWR Guard & Log/Stats)*** |
+| ![Menu GEN](docs/screenshots/04_menu_gen.png) | ![Menu SSB](docs/screenshots/10_menu_ssb.png) |
+| **`CW` *(Macros, View, Squelch & Speed)*** | **`STA` *(Station, Cap/QMX+ GPS & SWR Guard)*** |
 | ![Menu CW](docs/screenshots/06_menu_cw.png) | ![Menu STA](docs/screenshots/07_menu_sta.png) |
 
 ---
@@ -40,7 +42,11 @@ A standalone, **M5Launcher-compatible** amateur radio transceiver controller for
 - **Half-Duplex SSB Voice Mode (RX + Onboard ES8311 Mic TX — No External Mic Needed):**
   - Uses Cardputer-Adv's built-in **ES8311 microphone** (double-buffered ping-pong DMA) and **speaker / 3.5mm jack** with safe half-duplex PTT (`SPACE` toggle, `SS0;/TX;` → `RX;/SS2;`).
   - **6-Stage Real-Time Speech DSP (`12 kHz`):** 4th-order Butterworth HPF (`300/380 Hz`) + `2.7 kHz` LPF, toggleable **DX Presence EQ (`+4.5 dB @ 2 kHz`)**, **Adaptive Room-Noise Gate**, selectable **Speech Compressor (`OFF / Norm 3:1 / DX 6:1`)**, smooth `tanhf()` peak limiter, and **2nd-stage post-limiter `300–2700 Hz` bandpass**.
-  - **Fixed Hybrid SSB Screen:** Live waterfall + large VFO + 24-segment Peak-Hold S-Meter + live TX Mic VU meter, local RX audio LPF (`1.8k / 2.4k / 2.8k`), calibrated **`700 + 1900 Hz` 2-Tone PEP test (`T`)**, speech-gap SWR debounce, `180 s` TX watchdog, and `30m` SSB TX block.
+  - **Fixed Hybrid SSB Screen, Voice Keyer & Quick Log:** Live waterfall + large VFO + 24-segment Peak-Hold S-Meter + live TX Mic VU meter, local RX audio LPF (`1.8k / 2.4k / 2.8k`), calibrated **`700 + 1900 Hz` 2-Tone PEP test (`T`)**, **SD Voice Keyer (`CQ1`/`CQ2` up to 8 s, `1`/`2` TX, `K` manager) + 3 s Mic DSP Test (speaker playback, zero RF TX)**, quick **SSB QSO Logger (`Q`)**, speech-gap SWR debounce, `180 s` TX watchdog, and `30m` SSB TX block.
+- **Dedicated SD Folder (`/Mini-QMX-ADV/`), Cap LoRa+GPS & 8 Memory Channels:**
+  - All app storage (`qmx_log.adi`, `cq1.pcm`, `cq2.pcm`, `mic_test.pcm`, `config_backup.txt`) lives cleanly under `/Mini-QMX-ADV/` (legacy root `/qmx_log.adi` auto-migrates on boot).
+  - **GPS Source Selector (`Menu → STA → GPS Src`):** Choose **`QMX+ GPS`** (UART off), **`Cap LoRa+GPS`** (`GPIO 15/13`, `115200`/`9600` auto-baud NMEA → auto **UTC Time + Date + Maidenhead Grid**, green **`C`** badge), or **`Auto (Cap/QMX)`**.
+  - **8 Quick Memory Channels (`M1–M8`):** Save/load frequency + mode + USB/LSB from `Menu → GEN` or `Menu → SSB`.
 - **Live Waterfall, Palettes & Contrast Control:**
   - 4 selectable palettes (**`Classic`** WSJT-X, **`Mono`**, **`Green`**, **`Rainbow`**) + 3 contrast levels (**`Normal`**, **`Sharp`**, **`Ultra`**) + instant gain (`-`/`=`).
   - Automatically pauses waterfall rendering during TX with a clean **`TX ACTIVE - WATERFALL PAUSED`** (tone + live SWR) or live **SSB Mic VU** status panel.
@@ -143,6 +149,9 @@ Then open **M5Launcher → OTA → Favorite List** and select **Install** (or **
 | Key | Action |
 |---|---|
 | `SPACE` | **Toggle PTT** (ES8311 Mic TX ON / OFF via `SS0;/TX;` → `RX;/SS2;`) |
+| `1` / `2` | **Transmit SD Voice CQ1 / CQ2** (`ESC`/`SPACE` stops instantly) |
+| `K` | Open **SSB Voice Keyer** (`CQ1`/`CQ2` record/TX + **3 s Mic DSP Test**) |
+| `Q` | **Log SSB QSO** (`59/59` → `/Mini-QMX-ADV/qmx_log.adi`) |
 | `T` | Toggle calibrated **`700 + 1900 Hz` 2-Tone PEP Test** |
 | `[` / `]` | Adjust **Mic Gain** `-10%` / `+10%` (`25% – 200%`, works live during TX) |
 | `,` / `/` | Tune QMX+ VFO Down / Up by selected step |

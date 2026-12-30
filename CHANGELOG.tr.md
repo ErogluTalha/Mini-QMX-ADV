@@ -10,6 +10,24 @@ Her sürümün derlenmiş M5Launcher `.bin` dosyası ve `SHA256` bilgisi `releas
 
 ---
 
+## [v1.5.0] - 2026-12-30
+### Eklendi (SD `/Mini-QMX-ADV/` Klasörü, SSB Voice Keyer, Cap LoRa+GPS, Bellek Kanalları & SSB QSO Log)
+- **Özel SD Kart Uygulama Klasörü (`/Mini-QMX-ADV/`) ([src/config.h](src/config.h), [src/storage.cpp](src/storage.cpp)):**
+  - Tüm SD dosyaları artık `/Mini-QMX-ADV/` altında toplanır: `qmx_log.adi`, `cq1.pcm`, `cq2.pcm`, `mic_test.pcm` ve okunabilir `config_backup.txt`.
+  - Kök dizinde eski `/qmx_log.adi` varsa açılışta veri kaybı olmadan otomatik olarak `/Mini-QMX-ADV/qmx_log.adi` içine taşınır.
+- **SSB Voice Keyer (CQ1 / CQ2) & 3 sn Mic DSP Testi ([src/ssb_tx_engine.h](src/ssb_tx_engine.h), [src/ssb_tx_engine.cpp](src/ssb_tx_engine.cpp), [src/ui_display.cpp](src/ui_display.cpp), [src/main.cpp](src/main.cpp)):**
+  - 6 aşamalı Speech DSP'den geçmiş en fazla 8 sn'lik `CQ1` ve `CQ2` sesli çağrı kayıtlarını SD karta kaydeder (kayıtta RF yayını yapılmaz, ek RAM harcamaz) ve SSB ekranında **`1`** / **`2`** tuşlarıyla (veya **`K`** penceresinden) tek tuşla QMX+'tan gönderir (`ESC`/`SPACE` anında keser).
+  - Dahili **3 Saniyelik Mic DSP Testi**, kendi sesini DSP'den geçirip RF yayını yapmadan hemen hoparlör/kulaklıktan geri dinlemeni sağlar.
+- **Cardputer-Adv Cap LoRa+GPS vs QMX+ GPS Seçimi (`Menü → STA → GPS Src`) ([src/cap_gps.h](src/cap_gps.h), [src/cap_gps.cpp](src/cap_gps.cpp), [src/time_sync.cpp](src/time_sync.cpp), [src/qmx_cat.cpp](src/qmx_cat.cpp)):**
+  - **`QMX+ GPS`** (UART1 tamamen kapalı, sıfır yük), **`Cap LoRa+GPS`** (`GPIO 15` RX / `GPIO 13` TX, `LoRa CS=GPIO 5 HIGH`, `115200`/`9600` oto-baud NMEA `$GNRMC`/`$GPRMC`) veya **`Auto (Cap/QMX)`** seçilebilir.
+  - Cap GNSS fix aldığında **UTC Saat**, **UTC Tarih** ve **4 haneli Maidenhead Grid** otomatik güncellenir; üst saat çubuğunda yeşil **`C`** ikonu görünür.
+- **8 Hızlı Frekans Bellek Kanalı (`M1–M8`) ([src/app_state.h](src/app_state.h), [src/storage.cpp](src/storage.cpp), [src/ui_display.cpp](src/ui_display.cpp), [src/main.cpp](src/main.cpp)):**
+  - `Menü → GEN` ve `Menü → SSB` içinden erişilir; her kanal frekans + mod + USB/LSB bilgisini NVS'de saklar (`Enter` yükle, `S` kaydet, `DEL` sil).
+- **SSB Hızlı QSO Loglama & İstatistikler (`Q` / `Menü → SSB`) ([src/ui_display.cpp](src/ui_display.cpp), [src/storage.cpp](src/storage.cpp), [src/main.cpp](src/main.cpp)):**
+  - Ortak hızlı QSO log ekranı artık SSB (`59/59`, `SSB` ADIF modu) için de çalışır; `QSO Stats` ekranı **`FT8 / FT4 / CW / SSB`** sayaçlarını birlikte gösterir.
+
+---
+
 ## [v1.4.0] - 2026-12-30
 > **Saha & Donanım Doğrulaması (`30.12.2026`):** Gerçek **QMX+ & Cardputer-Adv** üzerinde **SSB Sesli Haberleşme (RX + Dahili Mikrofon TX)**, **FT8**, **FT4**, **CW** ve **WSPR-2** modlarında sahada canlı test edilmiş ve önerilen **`Tested / Stable`** sürüm olarak doğrulanmıştır.
 

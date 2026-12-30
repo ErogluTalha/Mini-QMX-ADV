@@ -464,10 +464,10 @@ def render_menu_tab(out_path, active_tab, items, sel_idx):
     c.round_rect_fill(ox, oy, ow, oh, 4, COL_OV_BG)
     c.round_rect_stroke(ox, oy, ow, oh, 4, COL_CYAN)
 
-    labels = ["GEN", "FTx", "CW", "STA"]
-    tw = 51
+    labels = ["GEN", "FTx", "CW", "SSB", "STA"]
+    tw = 40
     for t, lbl in enumerate(labels):
-        tx = ox + 5 + t * (tw + 2)
+        tx = ox + 6 + t * (tw + 2)
         act = (t == active_tab)
         tbg = COL_CYAN if act else COL_TAB_OFF
         tfg = COL_BG   if act else COL_TEXT
@@ -483,7 +483,7 @@ def render_menu_tab(out_path, active_tab, items, sel_idx):
         c.text(label, ox + 10, y + 1, COL_YELLOW if sel else COL_TEXT)
 
     c.hline(ox + 4, oy + 84, ow - 8, COL_BORDER)
-    c.text("[,//]Tab [;/.]Up/Dn [ENT]Sel", ox + 18, oy + 87, COL_DIM)
+    c.text("[1-5/,//]Tab [;/.]Up/Dn [ENT]", ox + 12, oy + 87, COL_DIM)
 
     draw_bottom_bar(c, "1/3 1500Hz AUTO ENT:Rep T:CQ N:ALL", COL_DIM)
     c.save_png(out_path)
@@ -503,10 +503,10 @@ def render_qso_stats(out_path):
     ox, oy, ow, oh = 10, 18, 220, 100
     c.round_rect_fill(ox, oy, ow, oh, 4, COL_OV_BG)
     c.round_rect_stroke(ox, oy, ow, oh, 4, COL_CYAN)
-    c.text("QSO STATS   Total: 28", ox + 8, oy + 5, COL_CYAN)
+    c.text("QSO STATS   Total: 35", ox + 8, oy + 5, COL_CYAN)
     c.hline(ox + 4, oy + 15, ow - 8, COL_BORDER)
 
-    c.text("FT8: 19    FT4: 5     CW: 4", ox + 10, oy + 20, COL_YELLOW)
+    c.text("FT8:19 FT4:5 CW:4 SSB:7", ox + 8, oy + 20, COL_YELLOW)
     c.hline(ox + 4, oy + 31, ow - 8, COL_BORDER)
 
     bands = [("40m :9", 0, 0), ("30m :2", 1, 0), ("20m :14", 2, 0),
@@ -521,6 +521,119 @@ def render_qso_stats(out_path):
     c.save_png(out_path)
 
 
+# ----------------------------------------------------------------------------
+# 9. SSB Hybrid Screen (Waterfall + Large VFO + 24-Seg Peak-Hold S-Meter)
+# ----------------------------------------------------------------------------
+def render_ssb_hybrid(out_path):
+    c = Canvas()
+    draw_top_bar(c, "USB", rgb565_to_rgb(0x0392), COL_WHITE,
+                 "14.2000", "Q:S9", COL_GREEN, 89, "19:42:15 C", COL_GREEN, 0.78, COL_CYAN)
+
+    signals = [
+        (650, 8, 140, "ft8"), (1100, 12, 185, "ft8"), (1650, 14, 210, "ft8"), (2200, 9, 130, "ft8")
+    ]
+    draw_ftx_waterfall(c, signals, tx_hz=1500, seed=91)
+
+    c.rect_fill(0, 64, W, 55, rgb565_to_rgb(0x0021))
+    c.hline(0, 64, W, COL_BORDER)
+    c.text("14.200.00", 4, 68, COL_CYAN, scale=2)
+    c.text("MHz", 115, 75, COL_DIM)
+
+    c.round_rect_fill(142, 68, 50, 12, 2, rgb565_to_rgb(0x0320))
+    c.text_centered("SSB RX", 167, 74, COL_GREEN)
+    c.round_rect_fill(196, 68, 40, 12, 2, rgb565_to_rgb(0x2124))
+    c.text_centered("1kHz", 216, 74, COL_YELLOW)
+
+    c.text("20m FLT:2.4k MIC:100% SPK:ON", 4, 88, COL_TEXT)
+    c.text("S", 4, 104, COL_DIM)
+
+    mx, my, mw, mh = 14, 102, 186, 13
+    c.rect_fill(mx, my, mw, mh, rgb565_to_rgb(0x0841))
+    c.round_rect_stroke(mx, my, mw, mh, 1, COL_BORDER)
+    for i in range(24):
+        sx = mx + 3 + i * 7
+        on_c  = COL_RED if i >= 17 else (COL_YELLOW if i >= 11 else COL_GREEN)
+        off_c = rgb565_to_rgb(0x2800) if i >= 17 else rgb565_to_rgb(0x10A2)
+        c.rect_fill(sx, my + 2, 5, mh - 4, on_c if i < 18 else off_c)
+    c.rect_fill(mx + 2 + 148, my + 1, 2, mh - 2, COL_WHITE)
+    c.text("S9+", 205, 104, COL_RED)
+
+    draw_bottom_bar(c, "1/3 SPC:PTT 1/2:CQ K:VK Q:Log", COL_DIM)
+    c.save_png(out_path)
+
+
+# ----------------------------------------------------------------------------
+# 11. SSB Voice Keyer & 3s Mic DSP Test Overlay
+# ----------------------------------------------------------------------------
+def render_voice_keyer(out_path):
+    c = Canvas()
+    draw_top_bar(c, "USB", rgb565_to_rgb(0x0392), COL_WHITE,
+                 "14.2000", "Q:S7", COL_GREEN, 89, "19:43:02 C", COL_GREEN, 0.50, COL_CYAN)
+    signals = [(950, 10, 130, "ft8"), (1650, 12, 150, "ft8")]
+    draw_ftx_waterfall(c, signals, tx_hz=1500, seed=92)
+
+    ox, oy, ow, oh = 10, 18, 220, 100
+    c.round_rect_fill(ox, oy, ow, oh, 4, COL_OV_BG)
+    c.round_rect_stroke(ox, oy, ow, oh, 4, COL_CYAN)
+    c.text("SSB VOICE KEYER (/Mini-QMX-ADV)", ox + 8, oy + 5, COL_CYAN)
+    c.hline(ox + 4, oy + 15, ow - 8, COL_BORDER)
+
+    rows = [
+        "1: CQ1  (5.4s)  [ENT:TX R:Rec]",
+        "2: CQ2  (3.8s)  [ENT:TX R:Rec]",
+        "3: Mic DSP Test (3s -> Spk)",
+    ]
+    for i, r in enumerate(rows):
+        y = oy + 21 + i * 16
+        sel = (i == 0)
+        if sel:
+            c.rect_fill(ox + 4, y - 2, ow - 8, 14, COL_SEL_BG)
+        c.text(r, ox + 8, y, COL_YELLOW if sel else COL_GREEN)
+
+    c.text("SD 12kHz DSP PCM (No RF on Rec/Test)", ox + 6, oy + 71, COL_DIM)
+    c.hline(ox + 4, oy + 84, ow - 8, COL_BORDER)
+    c.text("[ENT]Play/Tst [R]Rec [DEL]Clr", ox + 10, oy + 87, COL_DIM)
+    draw_bottom_bar(c, "1/3 SPC:PTT 1/2:CQ K:VK Q:Log", COL_DIM)
+    c.save_png(out_path)
+
+
+# ----------------------------------------------------------------------------
+# 12. CW Zero-Beat Alignment Needle + Scrolling Dot/Dash Tape
+# ----------------------------------------------------------------------------
+def render_cw_zerobeat(out_path):
+    c = Canvas()
+    draw_top_bar(c, "CW ", rgb565_to_rgb(0x04A0), COL_WHITE,
+                 " 7.0300", "Q:S8", COL_GREEN, 87, "19:44:10 C", COL_GREEN, 0.72, COL_GREEN)
+    draw_cw_waterfall(c)
+
+    c.text("ZERO-BEAT", 2, 65, COL_CYAN)
+    c.text(" +4Hz OK", 66, 65, COL_GREEN)
+    c.text("P:700Hz", 172, 65, COL_TEXT)
+    c.circle_fill(232, 69, 3, COL_GREEN)
+
+    c.text("-80", 1, 78, COL_DIM)
+    c.text("+80", 221, 78, COL_DIM)
+    c.rect_fill(22, 78, 196, 8, rgb565_to_rgb(0x0841))
+    c.rect_fill(102, 79, 37, 6, rgb565_to_rgb(0x0320))
+    c.round_rect_stroke(22, 78, 196, 8, 1, COL_BORDER)
+    c.vline(120, 77, 10, COL_GREEN)
+    c.rect_fill(124, 77, 3, 10, COL_GREEN)
+    c.tri_down(125, 74, 3, 3, COL_GREEN)
+
+    c.rect_fill(4, 89, 232, 8, rgb565_to_rgb(0x0841))
+    tape = [0,1,1,1,0,1,0,1,1,1,0,1,0,0,0,1,1,1,0,1,1,1,0,1,0,1,1,1,0,0,0,1,0,1,0,1,1,1,0,0,1,1,1,0,1,0,0,1,1,1,0,1,0,1,1,1,0,0]
+    for i, v in enumerate(tape):
+        if v:
+            c.rect_fill(4 + i * 4, 90, 3, 6, COL_GREEN)
+
+    c.text("F1:CQ  F2:599  F3:TU73  F4:DE CALL", 16, 99, COL_CYAN)
+    c.rect_fill(0, 108, W, 11, COL_TOPBAR)
+    c.text("TX(18W)> CQ CQ DE TA1QMX K_", 2, 110, COL_YELLOW)
+
+    draw_bottom_bar(c, "2/3 Fn+ T:ZB R:Rc S:Sq ;/.:WPM", COL_DIM)
+    c.save_png(out_path)
+
+
 if __name__ == "__main__":
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     out_dir = os.path.join(root, "docs", "screenshots")
@@ -531,7 +644,7 @@ if __name__ == "__main__":
 
     render_menu_tab(
         os.path.join(out_dir, "04_menu_gen.png"), 0,
-        ["Band     : 20m", "Mode     : FT8", "WF Color : Classic", "WF Contr : Sharp (G:25)", "Bright   : 75%"],
+        ["Band     : 20m", "Mode     : FT8", "Memory Channels (M1-M8)", "WF Color : Classic", "WF Contr : Sharp (G:25)"],
         2
     )
     render_menu_tab(
@@ -541,13 +654,21 @@ if __name__ == "__main__":
     )
     render_menu_tab(
         os.path.join(out_dir, "06_menu_cw.png"), 2,
-        ["CW Macros (1-4)", "Log CW QSO (-> SD ADIF)", "CW Speed : 18 WPM", "CW Pitch : 700 Hz"],
+        ["CW Macros (1-4)", "Log CW QSO (-> SD ADIF)", "CW View  : Zero-Beat", "CW Squelch: Normal", "CW Speed : 18 WPM"],
         2
     )
     render_menu_tab(
-        os.path.join(out_dir, "07_menu_sta.png"), 3,
-        ["Callsign : TA1QMX", "Grid     : KN41", "Sync QMX+ GPS (TM/GP;)", "UTC Date : 20261216 GPS", "SWR Guard: 2.50:1"],
-        4
+        os.path.join(out_dir, "10_menu_ssb.png"), 3,
+        ["Voice Keyer (CQ1/CQ2/Test)", "Log SSB QSO (-> SD ADIF)", "Memory Channels (M1-M8)", "Sideband : USB (MD2)", "TX Comp  : DX (6:1)"],
+        0
+    )
+    render_menu_tab(
+        os.path.join(out_dir, "07_menu_sta.png"), 4,
+        ["Callsign : TA1QMX", "Grid     : KN41", "GPS Src  : Auto(Cap/QMX)", "Sync GPS Time & Date", "SWR Guard: 2.50:1"],
+        2
     )
     render_qso_stats(os.path.join(out_dir, "08_qso_stats.png"))
-    print("Generated 8 v1.3.0.2 screenshots in", out_dir)
+    render_ssb_hybrid(os.path.join(out_dir, "09_ssb_hybrid.png"))
+    render_voice_keyer(os.path.join(out_dir, "11_voice_keyer.png"))
+    render_cw_zerobeat(os.path.join(out_dir, "12_cw_zerobeat.png"))
+    print("Generated 12 v1.5.0 screenshots in", out_dir)

@@ -1,15 +1,24 @@
 #pragma once
 #include <stdbool.h>
+#include <stdint.h>
 
-// Cardputer-Adv ES8311 Onboard Microphone -> QMX+ SSB Voice TX Engine
-// Half-duplex: cleanly stops ES8311 Speaker before starting Mic, restores Speaker on stop.
-// Uses double-buffered ping-pong DMA callback so zero audio frames are duplicated or shredded.
-// Also provides a calibrated 700 + 1900 Hz Two-Tone SSB test signal (T key) over USB UAC OUT.
+// Cardputer-Adv Onboard ES8311 Microphone -> QMX+ UAC 1.0 OUT SSB Voice TX Engine
+// Includes 6-stage Speech DSP, 700+1900 Hz Two-Tone PEP test, SD Voice Keyer (CQ1/CQ2),
+// and 3-second local Mic DSP Test (record + speaker playback, zero RF TX).
 
-void ssb_tx_engine_init();
-void ssb_tx_engine_toggle();
-void ssb_tx_engine_toggle_tone();
-bool ssb_tx_engine_start();
-void ssb_tx_engine_stop();
-bool ssb_tx_engine_is_active();
-bool ssb_tx_engine_is_tone();
+void  ssb_tx_engine_init();
+bool  ssb_tx_engine_start();
+void  ssb_tx_engine_stop();
+void  ssb_tx_engine_toggle();
+void  ssb_tx_engine_toggle_tone();
+bool  ssb_tx_engine_is_active();
+bool  ssb_tx_engine_is_tone();
+
+// Voice Keyer (slot 0 = CQ1, slot 1 = CQ2) & 3s Mic DSP Test
+bool  ssb_vk_start_record(uint8_t slot);
+bool  ssb_vk_start_play(uint8_t slot);
+bool  ssb_vk_start_mic_test();
+void  ssb_vk_stop();
+bool  ssb_vk_delete(uint8_t slot);
+float ssb_vk_get_duration_sec(uint8_t slot);
+bool  ssb_vk_is_active();

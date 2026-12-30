@@ -34,8 +34,10 @@ enum class UiOverlay : uint8_t {
     PROMPT_QSO_DATE,// Post-QSO UTC Date prompt when QMX+ GPS date unavailable
     SELECT_BAND,    // Quick band picker
     CW_MACROS,      // Quick CW macro picker
-    CW_LOG_QSO,     // Quick manual CW QSO logger -> SD ADIF
-    VIEW_LOG,       // Scrollable SD /qmx_log.adi QSO viewer
+    CW_LOG_QSO,     // Quick manual CW / SSB QSO logger -> SD ADIF
+    VOICE_KEYER,    // SSB Voice Keyer (CQ1/CQ2) & 3s Mic DSP Test
+    MEM_CHANNELS,   // 8 Quick Frequency Memory Channels (M1..M8)
+    VIEW_LOG,       // Scrollable SD /Mini-QMX-ADV/qmx_log.adi QSO viewer
     QSO_STATS,      // Summary of total QSOs by Mode and Band
     USB_DIAG,       // Live USB Host / QMX+ enumeration diagnostics
     HELP            // Keybindings cheat sheet
@@ -76,6 +78,14 @@ struct PendingQsoLog {
     char     time_on[8];
 };
 
+struct MemChannel {
+    uint32_t freq_hz;
+    uint8_t  mode;     // OpMode
+    uint8_t  ssb_usb;  // 1=USB, 0=LSB
+    uint8_t  valid;    // 1=populated, 0=empty
+    uint8_t  pad;
+};
+
 struct StationConfig {
     char     callsign[12];    // e.g. "TA1ABC"
     char     grid[8];         // e.g. "KN41"
@@ -109,6 +119,8 @@ struct StationConfig {
     bool     ft8_tx_even;     // true=Even, false=Odd
     bool     rx_audio_mon;    // Route QMX+ USB RX audio to Cardputer-Adv speaker / 3.5mm jack
     bool     alert_beep;      // Soft speaker chime on Calling-Me / QSO-Done
+    uint8_t  gps_source;      // 0=QMX+ GPS, 1=Cap LoRa+GPS, 2=Auto (Cap -> QMX+)
+    MemChannel mem[NUM_MEM_CHANNELS];
 };
 
 struct AppState {
@@ -133,12 +145,17 @@ struct AppState {
     volatile bool     ssb_tx_active;    // Active Cardputer Mic -> QMX+ SSB voice TX
     volatile float    ssb_mic_vu;       // Live processed mic level (0.0 .. 1.0)
     uint32_t          ssb_tx_start_ms;  // millis() when SSB TX started (180s watchdog)
+    volatile uint8_t  ssb_vk_state;     // 0=Idle, 1=Rec1, 2=Rec2, 3=Play1, 4=Play2, 5=TestRec, 6=TestPlay
+    uint32_t          ssb_vk_start_ms;  // millis() when Voice Keyer op started
     volatile uint16_t swr_x100;         // QMX+ TX SWR in hundredths from SW; (121=1.21)
     volatile bool     swr_tripped;      // Set true if SWR guard aborted TX
 
     // Clock / Time & Date Sync
-    bool              time_synced;      // True after QMX GPS TM; or manual/Auto-DT set
+    bool              time_synced;      // True after QMX GPS TM;, Cap GPS, or manual/Auto-DT set
     bool              time_from_qmx;    // True if last sync came from QMX+ TM;
+    bool              time_from_cap;    // True if last sync came from Cap LoRa+GPS GNSS
+    volatile bool     cap_gps_fix;      // True when Cap GNSS has a valid NMEA RMC fix
+    volatile uint8_t  cap_gps_sats;     // Satellites in use from Cap GNSS GGA (if present)
     bool              date_synced;      // True after QMX+ GPS GP; or user date confirm this session
     bool              date_from_qmx;    // True if date came from QMX+ GPS GP;
     char              sync_status[36];  // Short toast/status string
@@ -190,11 +207,12 @@ struct AppState {
     uint8_t           cw_tape[64];        // Rolling 16 ms key-down timing strip (0=off, 1=on, 2=zero-beat on)
     uint8_t           cw_tape_head;       // Next write index into cw_tape
 
-    // CW Manual Log Dialog state
+    // CW / SSB Manual Log Dialog state
     char              cw_log_call[12];
     char              cw_log_rst_s[6];
     char              cw_log_rst_r[6];
     uint8_t           cw_log_field;     // 0=Call, 1=RST Sent, 2=RST Rcvd
+    bool              qso_log_is_ssb;   // true=logging SSB QSO (59/59), false=CW QSO (599/599)
 
     // Storage
     bool              sd_mounted;

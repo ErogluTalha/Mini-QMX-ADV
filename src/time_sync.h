@@ -10,7 +10,7 @@
 void     time_sync_init();
 
 // Set UTC time of day (hh: 0..23, mm: 0..59, ss: 0..59, ms: 0..999)
-void     time_sync_set_utc(int hh, int mm, int ss, int ms, bool from_qmx);
+void     time_sync_set_utc(int hh, int mm, int ss, int ms, bool from_qmx, bool from_cap = false);
 
 // Fine nudge in milliseconds (e.g. +100 or -100 ms, or Auto-DT correction)
 void     time_sync_nudge_ms(int32_t delta_ms);

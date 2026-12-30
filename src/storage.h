@@ -21,6 +21,7 @@ struct AdifStats {
     uint32_t ft8;
     uint32_t ft4;
     uint32_t cw;
+    uint32_t ssb;
     uint32_t other;
     uint16_t band_counts[kNumBands];
 };

@@ -525,7 +525,10 @@ void qmx_cat_poll() {
             qmx_cat_set_cw_wpm(wpm);
             vTaskDelay(pdMS_TO_TICKS(40));
         }
-        qmx_cat_sync_time_from_qmx();
+        if (g_app.cfg.gps_source == 0 ||
+            (g_app.cfg.gps_source == 2 && !g_app.cap_gps_fix)) {
+            qmx_cat_sync_time_from_qmx();
+        }
         s_last_vfo_ms   = millis();
         s_last_meter_ms = millis();
     } else if (!connected && s_was_connected) {

@@ -14,20 +14,22 @@
 
 ---
 
-## Ekran Önizlemeleri *(240×135 IPS — v1.4.0)*
+## Ekran Önizlemeleri *(240×135 IPS — v1.5.0)*
 
-### Mod & İstatistik Ekranları
-| FT8 Modu *(Classic WF + Mesafe/Yön + Filtre)* | CW Modu *(Decoder + Canlı TX WPM + Keyer)* |
+### Mod & Saha Ekranları
+| FT8 Modu *(Classic WF + Mesafe/Yön + Filtre)* | Hibrit SSB Modu *(VFO + 24-Seg Peak-Hold S-Metre)* |
 | :---: | :---: |
-| ![FT8 Mode](docs/screenshots/01_ft8_qso.png) | ![CW Mode](docs/screenshots/02_cw_decoder.png) |
-| **WSPR-2 Beacon *(TX Pause + Band Hopping + SWR)*** | **QSO İstatistik Ekranı *(Mod & Bant Özeti)*** |
+| ![FT8 Mode](docs/screenshots/01_ft8_qso.png) | ![SSB Mode](docs/screenshots/09_ssb_hybrid.png) |
+| **CW Zero-Beat *(5-Knl Goertzel İbre + Nokta/Çizgi Şeridi)*** | **SSB Voice Keyer *(SD CQ1/CQ2 + 3sn Mic DSP Test)*** |
+| ![CW Zero-Beat](docs/screenshots/12_cw_zerobeat.png) | ![Voice Keyer](docs/screenshots/11_voice_keyer.png) |
+| **WSPR-2 Beacon *(TX Pause + Band Hopping + SWR)*** | **QSO İstatistik Ekranı *(FT8 / FT4 / CW / SSB + Bant)*** |
 | ![WSPR Mode](docs/screenshots/03_wspr_beacon.png) | ![QSO Stats](docs/screenshots/08_qso_stats.png) |
 
-### Kategorili Ayarlar Menüsü *(v1.4.0'da 5 Sekme: `GEN | FTx | CW | SSB | STA`)*
-| `GEN` *(Genel, Waterfall, Parlaklık & Ses)* | `FTx` *(FT8/FT4, Filtre, Auto-DT & WSPR Hop)* |
+### 5 Sekmeli Kategorili Ayarlar Menüsü (`GEN | FTx | CW | SSB | STA`)
+| `GEN` *(Genel, Bellek M1–M8 & Ses)* | `SSB` *(Voice Keyer, Log, DSP & Filtreler)* |
 | :---: | :---: |
-| ![Menu GEN](docs/screenshots/04_menu_gen.png) | ![Menu FTx](docs/screenshots/05_menu_ftx.png) |
-| **`CW` *(Makrolar, CW Log, Hız & Pitch)*** | **`STA` *(İstasyon, GPS, SWR Guard & Log/Stats)*** |
+| ![Menu GEN](docs/screenshots/04_menu_gen.png) | ![Menu SSB](docs/screenshots/10_menu_ssb.png) |
+| **`CW` *(Makrolar, Görünüm, Squelch & Hız)*** | **`STA` *(İstasyon, Cap/QMX+ GPS & SWR Guard)*** |
 | ![Menu CW](docs/screenshots/06_menu_cw.png) | ![Menu STA](docs/screenshots/07_menu_sta.png) |
 
 ---
@@ -40,7 +42,11 @@
 - **Half-Duplex SSB Sesli Haberleşme (RX + Dahili ES8311 Mikrofon TX — Harici Mikrofon Gerekmez):**
   - Cardputer-Adv dahili **ES8311 mikrofonu** (çift tamponlu ping-pong DMA) ve **hoparlör / 3.5mm** çıkışı ile güvenli half-duplex PTT (`SPACE` aç/kapa, `SS0;/TX;` → `RX;/SS2;`).
   - **6 Aşamalı Canlı Speech DSP (`12 kHz`):** 4. derece Butterworth HPF (`300/380 Hz`) + `2.7 kHz` LPF, açılır/kapanır **DX Presence EQ (`+4.5 dB @ 2 kHz`)**, **Adaptif Oda Gürültüsü Kapısı**, seçilebilir **Kompresör (`OFF / Norm 3:1 / DX 6:1`)**, yumuşak `tanhf()` Peak Limiter ve **2. aşama post-limiter `300–2700 Hz` bandpass**.
-  - **Hibrit SSB Ekranı:** Canlı waterfall + büyük VFO + 24 segment Peak-Hold S-Metre + canlı TX Mic VU metre, yerel RX ses LPF (`1.8k / 2.4k / 2.8k`), kalibreli **`700 + 1900 Hz` 2-Tone PEP testi (`T`)**, konuşma boşluğu SWR filtresi, `180 sn` zaman aşımı ve `30m` SSB TX kilidi.
+  - **Hibrit SSB Ekranı, Voice Keyer & Hızlı Log:** Canlı waterfall + büyük VFO + 24 segment Peak-Hold S-Metre + canlı TX Mic VU metre, yerel RX ses LPF (`1.8k / 2.4k / 2.8k`), kalibreli **`700 + 1900 Hz` 2-Tone PEP testi (`T`)**, **SD Voice Keyer (`CQ1`/`CQ2` max 8 sn, `1`/`2` ile TX, `K` yöneticisi) + 3 sn Mic DSP Testi (RF yayını olmadan hoparlörden geri dinleme)**, hızlı **SSB QSO Log (`Q`)**, konuşma boşluğu SWR filtresi, `180 sn` zaman aşımı ve `30m` SSB TX kilidi.
+- **Özel SD Klasörü (`/Mini-QMX-ADV/`), Cap LoRa+GPS & 8 Bellek Kanalı:**
+  - Tüm SD dosyaları (`qmx_log.adi`, `cq1.pcm`, `cq2.pcm`, `mic_test.pcm`, `config_backup.txt`) düzenli olarak `/Mini-QMX-ADV/` altında tutulur (eski `/qmx_log.adi` açılışta otomatik taşınır).
+  - **GPS Kaynağı Seçimi (`Menü → STA → GPS Src`):** **`QMX+ GPS`** (UART kapalı), **`Cap LoRa+GPS`** (`GPIO 15/13`, `115200`/`9600` oto-baud NMEA → otomatik **UTC Saat + Tarih + Maidenhead Grid**, üst barda yeşil **`C`** ikonu) veya **`Auto (Cap/QMX)`**.
+  - **8 Hızlı Bellek Kanalı (`M1–M8`):** `Menü → GEN` veya `Menü → SSB` üzerinden frekans + mod + USB/LSB kaydet/çağır.
 - **Canlı Waterfall, Palet & Kontrast Ayarları:**
   - 4 renk paleti (**`Classic`** WSJT-X, **`Mono`**, **`Green`**, **`Rainbow`**) + 3 kontrast seviyesi (**`Normal`**, **`Sharp`**, **`Ultra`**) + anlık kazanç (`-`/`=`).
   - Gönderim (TX) sırasında waterfall otomatik duraklatılarak temiz **`TX ACTIVE - WATERFALL PAUSED`** (ton + canlı SWR) veya canlı **SSB Mic VU** paneli gösterilir.
@@ -143,6 +149,9 @@ Ardından **M5Launcher → OTA → Favorite List** menüsünden **Install** (vey
 | Tuş | İşlev |
 |---|---|
 | `SPACE` | **PTT Aç / Kapat** (Dahili ES8311 Mic TX: `SS0;/TX;` → `RX;/SS2;`) |
+| `1` / `2` | **SD Sesli CQ1 / CQ2 Gönder** (`ESC`/`SPACE` anında keser) |
+| `K` | **SSB Voice Keyer** penceresini aç (`CQ1`/`CQ2` kayıt/TX + **3 sn Mic DSP Test**) |
+| `Q` | **SSB QSO Logla** (`59/59` → `/Mini-QMX-ADV/qmx_log.adi`) |
 | `T` | Kalibreli **`700 + 1900 Hz` 2-Tone PEP Testi** Aç/Kapat |
 | `[` / `]` | **Mic Gain** `-10%` / `+10%` (`%25 – %200`, TX sırasında canlı çalışır) |
 | `,` / `/` | QMX+ VFO frekansını seçili adım kadar Aşağı / Yukarı kaydır |

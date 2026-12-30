@@ -14,7 +14,7 @@ namespace {
 static Preferences s_prefs;
 static SPIClass    s_sd_spi(FSPI);
 static const char* kNvsNamespace = "qmx_ft8cw";
-static const char* kAdifPath     = "/qmx_log.adi";
+static const char* kAdifPath     = APP_SD_LOG_PATH;
 
 // Debounced (lazy) NVS save state — avoids blocking SPI flash writes on rapid key presses
 static bool        s_cfg_dirty    = false;
@@ -102,6 +102,13 @@ void storage_init() {
     s_sd_spi.begin(SD_SPI_SCK_PIN, SD_SPI_MISO_PIN, SD_SPI_MOSI_PIN, SD_SPI_CS_PIN);
     if (SD.begin(SD_SPI_CS_PIN, s_sd_spi, 20000000)) {
         g_app.sd_mounted = true;
+        if (!SD.exists(APP_SD_DIR)) {
+            SD.mkdir(APP_SD_DIR);
+        }
+        // Seamless one-time migration of legacy root /qmx_log.adi -> /Mini-QMX-ADV/qmx_log.adi
+        if (SD.exists("/qmx_log.adi") && !SD.exists(kAdifPath)) {
+            SD.rename("/qmx_log.adi", kAdifPath);
+        }
         load_b4_from_sd();
     } else {
         g_app.sd_mounted = false;
@@ -141,6 +148,8 @@ void storage_load_config(StationConfig* cfg) {
     cfg->ft8_tx_even     = true;
     cfg->rx_audio_mon    = true;
     cfg->alert_beep      = true;
+    cfg->gps_source      = 0; // 0=QMX+ GPS, 1=Cap GPS, 2=Auto
+    memset(cfg->mem, 0, sizeof(cfg->mem));
 
     if (!s_prefs.begin(kNvsNamespace, true)) return;
 
@@ -233,8 +242,41 @@ void storage_load_config(StationConfig* cfg) {
     cfg->ft8_tx_even  = s_prefs.getBool("even", true);
     cfg->rx_audio_mon = s_prefs.getBool("rxaud", true);
     cfg->alert_beep   = s_prefs.getBool("abeep", true);
+    cfg->gps_source   = s_prefs.getUChar("gpssrc", 0);
+    if (cfg->gps_source > 2) cfg->gps_source = 0;
+
+    if (s_prefs.getBytesLength("memch") == sizeof(cfg->mem)) {
+        s_prefs.getBytes("memch", cfg->mem, sizeof(cfg->mem));
+        for (int i = 0; i < NUM_MEM_CHANNELS; ++i) {
+            if (cfg->mem[i].valid && (cfg->mem[i].freq_hz < 1800000UL || cfg->mem[i].freq_hz > 54000000UL ||
+                                      cfg->mem[i].mode > (uint8_t)OpMode::SSB)) {
+                memset(&cfg->mem[i], 0, sizeof(MemChannel));
+            }
+        }
+    }
 
     s_prefs.end();
+}
+
+static void write_sd_config_backup(const StationConfig* cfg) {
+    if (!g_app.sd_mounted || !cfg || g_app.radio_tx || g_app.ssb_tx_active) return;
+    if (!SD.exists(APP_SD_DIR)) SD.mkdir(APP_SD_DIR);
+    File f = SD.open(APP_SD_CFG_BACKUP, FILE_WRITE);
+    if (!f) return;
+    f.printf("# Mini-QMX-ADV v%s Settings Backup\n", APP_VERSION);
+    f.printf("callsign=%s\ngrid=%s\nband_idx=%u\nmode=%u\n",
+             cfg->callsign, cfg->grid, (unsigned)cfg->band_idx, (unsigned)cfg->mode);
+    f.printf("cw_wpm=%u\ncw_pitch=%u\nssb_mic_gain=%u\nssb_tx_comp=%u\nssb_tx_eq=%u\nssb_tx_gate=%u\n",
+             (unsigned)cfg->cw_wpm, (unsigned)cfg->cw_pitch_hz, (unsigned)cfg->ssb_mic_gain,
+             (unsigned)cfg->ssb_tx_comp, (unsigned)cfg->ssb_tx_eq, cfg->ssb_tx_gate ? 1U : 0U);
+    f.printf("gps_source=%u\nswr_limit=%u\n", (unsigned)cfg->gps_source, (unsigned)cfg->swr_limit_x100);
+    for (int i = 0; i < NUM_MEM_CHANNELS; ++i) {
+        if (cfg->mem[i].valid) {
+            f.printf("mem%d=%lu,%u,%u\n", i + 1, (unsigned long)cfg->mem[i].freq_hz,
+                     (unsigned)cfg->mem[i].mode, (unsigned)cfg->mem[i].ssb_usb);
+        }
+    }
+    f.close();
 }
 
 void storage_save_config(const StationConfig* cfg) {
@@ -272,7 +314,10 @@ void storage_save_config(const StationConfig* cfg) {
     s_prefs.putBool("even", cfg->ft8_tx_even);
     s_prefs.putBool("rxaud", cfg->rx_audio_mon);
     s_prefs.putBool("abeep", cfg->alert_beep);
+    s_prefs.putUChar("gpssrc", cfg->gps_source);
+    s_prefs.putBytes("memch", cfg->mem, sizeof(cfg->mem));
     s_prefs.end();
+    write_sd_config_backup(cfg);
 }
 
 void storage_request_save_config() {
@@ -547,7 +592,7 @@ bool storage_delete_qso_by_newest_idx(int newest_idx, char* deleted_call_out, si
     if (total == 0 || (uint32_t)newest_idx >= total) return false;
 
     uint32_t target_idx = total - 1U - (uint32_t)newest_idx;
-    static const char* kTmpPath = "/qmx_log.tmp";
+    static const char* kTmpPath = APP_SD_LOG_TMP;
     if (SD.exists(kTmpPath)) SD.remove(kTmpPath);
 
     File src = SD.open(kAdifPath, FILE_READ);
@@ -626,6 +671,7 @@ bool storage_compute_qso_stats(AdifStats* out) {
             if (strcmp(mode, "FT8") == 0)      out->ft8++;
             else if (strcmp(mode, "FT4") == 0) out->ft4++;
             else if (strcmp(mode, "CW") == 0)  out->cw++;
+            else if (strcmp(mode, "SSB") == 0 || strcmp(mode, "USB") == 0 || strcmp(mode, "LSB") == 0) out->ssb++;
             else                               out->other++;
         } else {
             out->other++;
