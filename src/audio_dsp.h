@@ -27,3 +27,6 @@ uint16_t audio_dsp_find_clear_tx_hz(uint16_t min_hz = 350, uint16_t max_hz = 265
 
 // Immediately silence/flush RX audio monitor output (called when toggled OFF)
 void audio_dsp_stop_rx_monitor();
+
+// Set local Cardputer RX audio low-pass filter for SSB mode (0=1.8kHz, 1=2.4kHz, 2=2.8kHz)
+void audio_dsp_set_ssb_lpf(uint8_t mode);

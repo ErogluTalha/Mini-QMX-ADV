@@ -1,5 +1,6 @@
 #include "qmx_cat.h"
 #include "qmx_usb_host.h"
+#include "ssb_tx_engine.h"
 #include "time_sync.h"
 #include "storage.h"
 
@@ -85,6 +86,9 @@ static bool parse_date_from_gp_frame(const char* s, int* out_y, int* out_m, int*
 static bool     s_was_connected     = false;
 static uint32_t s_last_vfo_ms       = 0;
 static uint32_t s_last_meter_ms     = 0;
+static volatile uint32_t s_swr_seq  = 0;
+static uint32_t s_swr_checked_seq   = 0;
+static uint8_t  s_ssb_swr_hits      = 0;
 
 static void handle_cat_frame(const char* frame) {
     size_t n = strlen(frame);
@@ -100,11 +104,14 @@ static void handle_cat_frame(const char* frame) {
             app_state_unlock();
         }
     }
-    // MDx; -> Mode (3=CW, 6=DIGI, 2=USB, 1=LSB, 7=CWR)
+    // MDx; -> Mode (1=LSB, 2=USB, 3=CW, 6=DIGI, 7=CWR)
     else if (frame[0] == 'M' && frame[1] == 'D' && n >= 3 && isdigit((unsigned char)frame[2])) {
         uint8_t md = (uint8_t)(frame[2] - '0');
         app_state_lock();
         g_app.radio_mode_code = md;
+        if (md == 1 || md == 2) {
+            g_app.ssb_usb = (md == 2);
+        }
         app_state_unlock();
     }
     // SM...; -> QMX+ S-Meter reading (returns dB or integer value)
@@ -121,6 +128,7 @@ static void handle_cat_frame(const char* frame) {
             uint16_t swr = (uint16_t)atoi(frame + 2);
             if (swr >= 100 && swr <= 9999) {
                 g_app.swr_x100 = swr;
+                s_swr_seq = s_swr_seq + 1;
             }
         }
     }
@@ -162,6 +170,7 @@ static uint32_t preset_freq_for_mode(uint8_t band_idx, OpMode mode) {
         case OpMode::FT4:  return kBandPresets[band_idx].ft4_hz;
         case OpMode::CW:   return kBandPresets[band_idx].cw_hz;
         case OpMode::WSPR: return kBandPresets[band_idx].wspr_hz;
+        case OpMode::SSB:  return kBandPresets[band_idx].ssb_hz;
     }
     return kBandPresets[band_idx].ft8_hz;
 }
@@ -212,9 +221,49 @@ bool qmx_cat_query_freq() {
     return qmx_cat_send("FA;");
 }
 
+bool qmx_cat_default_ssb_is_usb(uint32_t freq_hz) {
+    // Standard amateur SSB convention: USB on 60m and >=10 MHz, LSB on 160m/80m/40m
+    return (freq_hz >= 10000000UL || (freq_hz >= 5250000UL && freq_hz <= 5450000UL));
+}
+
+bool qmx_cat_set_ssb_sideband(bool usb) {
+    g_app.ssb_usb  = usb;
+    g_app.ui_dirty = true;
+    return qmx_cat_send(usb ? "MD2;" : "MD1;");
+}
+
+bool qmx_cat_set_ssb_tx_source(uint8_t src) {
+    char cmd[8];
+    snprintf(cmd, sizeof(cmd), "SS%u;", (unsigned)(src <= 2 ? src : 0));
+    return qmx_cat_send(cmd);
+}
+
+bool qmx_cat_ssb_ptt(bool on) {
+    if (on) {
+        g_app.swr_tripped = false;
+        g_app.swr_x100    = 0;
+        s_ssb_swr_hits    = 0;
+        s_swr_checked_seq = s_swr_seq;
+        qmx_cat_set_ssb_tx_source(0); // USB Audio source
+        vTaskDelay(pdMS_TO_TICKS(20));
+        bool ok = qmx_cat_send("TX;");
+        if (ok) g_app.radio_tx = true;
+        return ok;
+    } else {
+        bool ok = qmx_cat_send("RX;");
+        g_app.radio_tx = false;
+        s_ssb_swr_hits = 0;
+        vTaskDelay(pdMS_TO_TICKS(20));
+        qmx_cat_set_ssb_tx_source(2); // Restore external mic source
+        return ok;
+    }
+}
+
 bool qmx_cat_set_mode(OpMode mode) {
-    // QMX+ CAT MD: 6 = DIGI (pure single-tone FSK for FT8/FT4/WSPR), 3 = CW
-    const char* cmd = (mode == OpMode::CW) ? "MD3;" : "MD6;";
+    // QMX+ CAT MD: 6 = DIGI (FT8/FT4/WSPR), 3 = CW, 2 = USB, 1 = LSB
+    const char* cmd = (mode == OpMode::CW)  ? "MD3;" :
+                      (mode == OpMode::SSB) ? (g_app.ssb_usb ? "MD2;" : "MD1;") :
+                                              "MD6;";
     return qmx_cat_send(cmd);
 }
 
@@ -234,15 +283,48 @@ bool qmx_cat_check_swr_guard() {
     uint16_t limit = g_app.cfg.swr_limit_x100;
     uint16_t swr   = g_app.swr_x100;
     if (limit == 0 || !g_app.radio_tx || swr < 100) {
+        s_ssb_swr_hits = 0;
         return false;
     }
-    if (swr >= limit) {
+
+    bool should_trip = false;
+    if (g_app.cfg.mode == OpMode::SSB) {
+        // Only evaluate when a fresh SW; reading arrives from QMX+
+        if (s_swr_seq == s_swr_checked_seq) {
+            return false;
+        }
+        s_swr_checked_seq = s_swr_seq;
+
+        // Instant BS170 emergency trip on extreme SWR (>= 4.00:1)
+        if (swr >= 400) {
+            should_trip = true;
+        } else if (swr >= limit) {
+            // In SSB speech, forward power drops near 0 W between syllables, causing
+            // brief false SWR bridge spikes. Ignore silent gaps and require 3 consecutive
+            // high readings (~1.2 s) during active voice modulation before tripping.
+            if (!ssb_tx_engine_is_tone() && g_app.ssb_mic_vu < 0.08f) {
+                return false;
+            }
+            if (++s_ssb_swr_hits >= 3) {
+                should_trip = true;
+            }
+        } else {
+            s_ssb_swr_hits = 0;
+        }
+    } else {
+        should_trip = (swr >= limit);
+    }
+
+    if (should_trip) {
         // HIGH SWR PROTECTION TRIP! Immediately unkey QMX+ to protect BS170 PA!
+        s_ssb_swr_hits        = 0;
         g_app.swr_tripped     = true;
         g_app.ft8_tx_enabled  = false;
         g_app.wspr_tx_enabled = false;
         if (g_app.cfg.mode == OpMode::CW) {
             qmx_cat_abort_cw();
+        } else if (g_app.cfg.mode == OpMode::SSB) {
+            ssb_tx_engine_stop();
         } else {
             qmx_cat_tone_off_and_rx();
         }
@@ -264,6 +346,7 @@ bool qmx_cat_set_cw_wpm(uint8_t wpm) {
 }
 
 bool qmx_cat_send_cw_text(const char* text) {
+    if (g_app.cfg.mode == OpMode::SSB) return false; // Prevent CW keying while in SSB mode
     if (!text || text[0] == '\0' || !qmx_usb_is_cat_ready()) return false;
 
     char clean[64];
@@ -298,11 +381,25 @@ bool qmx_cat_send_cw_text(const char* text) {
         pos += n;
         if (pos < out) vTaskDelay(pdMS_TO_TICKS(25));
     }
+    if (all_ok) {
+        uint8_t wpm = g_app.cfg.cw_wpm;
+        if (wpm < CW_MIN_WPM) wpm = CW_MIN_WPM;
+        uint32_t dit_ms = 1200UL / (uint32_t)wpm;
+        uint32_t est_ms = (uint32_t)out * 14UL * dit_ms + 1500UL;
+        uint32_t now    = millis();
+        uint32_t base   = (g_app.cw_tx_end_ms != 0 && (int32_t)(g_app.cw_tx_end_ms - now) > 0)
+                              ? g_app.cw_tx_end_ms
+                              : now;
+        g_app.cw_tx_end_ms = base + est_ms;
+    }
     return all_ok;
 }
 
 bool qmx_cat_abort_cw() {
+    g_app.cw_tx_end_ms = 0;
     qmx_cat_send("KY0;");
+    vTaskDelay(pdMS_TO_TICKS(5));
+    qmx_cat_send("KY ;");
     vTaskDelay(pdMS_TO_TICKS(5));
     qmx_cat_send("KD0;");
     vTaskDelay(pdMS_TO_TICKS(5));
@@ -312,6 +409,7 @@ bool qmx_cat_abort_cw() {
 }
 
 bool qmx_cat_tx_on() {
+    if (g_app.cfg.mode == OpMode::SSB) return false; // Prevent FSK keying while in SSB mode
     g_app.swr_tripped = false;
     g_app.swr_x100    = 0;
     bool ok = qmx_cat_send("TX;");
@@ -320,6 +418,7 @@ bool qmx_cat_tx_on() {
 }
 
 bool qmx_cat_set_tone(float tone_hz) {
+    if (g_app.cfg.mode == OpMode::SSB) return false; // Prevent FSK keying while in SSB mode
     char cmd[24];
     snprintf(cmd, sizeof(cmd), "TA%.2f;", tone_hz);
     return qmx_cat_send(cmd);
@@ -413,6 +512,9 @@ void qmx_cat_poll() {
         app_state_unlock();
 
         uint32_t freq = preset_freq_for_mode(band, mode);
+        if (mode == OpMode::SSB) {
+            g_app.ssb_usb = qmx_cat_default_ssb_is_usb(freq);
+        }
         qmx_cat_set_mode(mode);
         vTaskDelay(pdMS_TO_TICKS(40));
         qmx_cat_send("RX;");
@@ -443,8 +545,9 @@ void qmx_cat_poll() {
             qmx_cat_check_swr_guard();
         }
     } else {
-        // RX: poll S-meter every 500 ms and VFO frequency every 3 seconds
-        if ((now - s_last_meter_ms) >= 500) {
+        // RX: poll S-meter (300 ms in SSB for smooth meter, 500 ms otherwise) and VFO every 3s
+        uint32_t sm_interval = (g_app.cfg.mode == OpMode::SSB) ? 300UL : 500UL;
+        if ((now - s_last_meter_ms) >= sm_interval) {
             s_last_meter_ms = now;
             qmx_cat_query_smeter();
         }

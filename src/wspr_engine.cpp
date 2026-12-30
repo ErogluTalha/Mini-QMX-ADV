@@ -310,12 +310,16 @@ void wspr_engine_toggle_tx() {
 }
 
 void wspr_engine_stop_tx() {
+    bool was_armed  = g_app.wspr_tx_enabled;
+    bool was_active = g_app.wspr_tx_active;
     g_app.wspr_tx_enabled = false;
     g_app.ui_dirty        = true;
-    if (g_app.wspr_tx_active || g_app.radio_tx) {
+    if (was_active) {
         qmx_cat_tone_off_and_rx();
     }
-    app_set_toast("WSPR Stopped", 1500);
+    if (was_armed || was_active) {
+        app_set_toast("WSPR Stopped", 1500);
+    }
 }
 
 void wspr_engine_cycle_power() {

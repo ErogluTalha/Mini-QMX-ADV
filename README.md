@@ -2,19 +2,19 @@
   <strong>🇬🇧 English</strong> &nbsp;|&nbsp; <a href="README.tr.md">🇹🇷 Türkçe</a> &nbsp;·&nbsp; <a href="https://github.com/ErogluTalha/Mini-QMX-ADV/wiki">📖 User Guide Wiki</a>
 </p>
 
-# Mini-QMX-ADV — QMX+ FT8 / FT4 / CW / WSPR App for M5Stack Cardputer-Adv
+# Mini-QMX-ADV — QMX+ FT8 / FT4 / CW / WSPR / SSB App for M5Stack Cardputer-Adv
 
 > **Note:** This project was developed with AI assistance. Full release notes for every version are available in [CHANGELOG.md](CHANGELOG.md) and on the [Releases](https://github.com/ErogluTalha/Mini-QMX-ADV/releases) page.
 >
-> [![Recommended Stable](https://img.shields.io/badge/Recommended%20Stable-v1.3.1.2%20%5BTested%2FStable%5D-brightgreen)](https://github.com/ErogluTalha/Mini-QMX-ADV/releases/tag/v1.3.1.2)
+> [![Recommended Stable](https://img.shields.io/badge/Recommended%20Stable-v1.4.0%20%5BTested%2FStable%5D-brightgreen)](https://github.com/ErogluTalha/Mini-QMX-ADV/releases/tag/v1.4.0)
 >
-> **Recommended for On-Air Use (`v1.3.1.2` — `19.12.2026`):** Live-tested on air on real **QMX+ & Cardputer-Adv** hardware across **FT8**, **FT4**, **CW**, and **WSPR-2** — verified rock-solid. Future releases will be tagged **`Not Tested On Air`** until field-verified. Actively testing on air as **TA1OWO** — see you on the air, 73!
+> **Recommended for On-Air Use (`v1.4.0` — `30.12.2026`):** Live-tested on air on real **QMX+ & Cardputer-Adv** hardware across **SSB Voice (RX + Onboard Mic TX)**, **FT8**, **FT4**, **CW**, and **WSPR-2** — verified rock-solid. Future releases will be tagged **`Not Tested On Air`** until field-verified. Actively testing on air as **TA1OWO** — see you on the air, 73!
 
 A standalone, **M5Launcher-compatible** amateur radio transceiver controller for the **M5Stack Cardputer-Adv** (ESP32-S3FN8 / Stamp-S3A, TCA8418 keyboard, ES8311 audio, 240×135 IPS display) connected to a **QRP Labs QMX / QMX+** over a **single USB-C cable**. Features a live **Classic/Mono/Green/Rainbow waterfall**, **FT8/FT4 decoder & full Auto-QSO**, **WSPR-2 beacon & multi-band hopping**, **CW decoder/keyer/offline speaker practice**, and **ADIF 3.1.4 logging & statistics** — with zero Wi-Fi RF noise.
 
 ---
 
-## Screen Previews *(240×135 IPS — v1.3.1.2)*
+## Screen Previews *(240×135 IPS — v1.4.0)*
 
 ### Mode & Statistics Views
 | FT8 Mode *(Classic WF + Distance/Azimuth + Filter)* | CW Mode *(Decoder + Live TX WPM + Keyer)* |
@@ -79,7 +79,7 @@ A standalone, **M5Launcher-compatible** amateur radio transceiver controller for
 ## Installation with M5Launcher & One-Click OTA Updates
 
 > **Which version should I install?**
-> - **Recommended (`Tested / Stable`):** Download **[Mini-QMX-ADV v1.3.1.2](https://github.com/ErogluTalha/Mini-QMX-ADV/releases/tag/v1.3.1.2)** (pinned as GitHub's official **`Latest`** release — field-tested on air on real QMX+ hardware).
+> - **Recommended (`Tested / Stable`):** Download **[Mini-QMX-ADV v1.4.0](https://github.com/ErogluTalha/Mini-QMX-ADV/releases/tag/v1.4.0)** (pinned as GitHub's official **`Latest`** release — field-tested on air on real QMX+ hardware).
 > - **Future Development Builds (`Not Tested On Air`):** New releases are tagged **`[Not Tested On Air]`** / `Pre-release` until field-verified on real QMX+ hardware.
 
 ### Method 1: M5Launcher OTA (Direct Wireless Updates from GitHub)
@@ -87,12 +87,12 @@ A standalone, **M5Launcher-compatible** amateur radio transceiver controller for
 
 Add this entry **once** inside the `"favorite"` array of **`config.conf`** on your Cardputer's MicroSD card:
 
-- **For the recommended `Tested / Stable` build (`v1.3.1.2`):**
+- **For the recommended `Tested / Stable` build (`v1.4.0`):**
 ```json
 {
   "name": "Mini-QMX-ADV Stable",
   "fid": "",
-  "link": "https://raw.githubusercontent.com/ErogluTalha/Mini-QMX-ADV/main/release/v1.3.1.2/Mini-QMX-ADV_v1.3.1.2.bin"
+  "link": "https://raw.githubusercontent.com/ErogluTalha/Mini-QMX-ADV/main/release/v1.4.0/Mini-QMX-ADV_v1.4.0.bin"
 }
 ```
 - **For automatic newest build updates (`release/latest`, auto-updates on every push):**
@@ -107,7 +107,7 @@ Add this entry **once** inside the `"favorite"` array of **`config.conf`** on yo
 Then open **M5Launcher → OTA → Favorite List** and select **Install** (or **Download** to save to SD).
 
 ### Method 2: Manual SD Card / USB Flash
-1. Download the recommended **`Tested / Stable`** binary ([Mini-QMX-ADV v1.3.1.2](https://github.com/ErogluTalha/Mini-QMX-ADV/releases/tag/v1.3.1.2)) from [Releases](https://github.com/ErogluTalha/Mini-QMX-ADV/releases), copy it to `/apps/` on your MicroSD card, and launch it via M5Launcher.
+1. Download the recommended **`Tested / Stable`** binary ([Mini-QMX-ADV v1.4.0](https://github.com/ErogluTalha/Mini-QMX-ADV/releases/tag/v1.4.0)) from [Releases](https://github.com/ErogluTalha/Mini-QMX-ADV/releases), copy it to `/apps/` on your MicroSD card, and launch it via M5Launcher.
 2. Or flash directly over USB:
    ```bash
    pio run -t upload
@@ -178,9 +178,9 @@ Each build automatically archives versioned artifacts based on `APP_VERSION` in 
 release/
 ├── latest/
 │   └── Mini-QMX-ADV.bin                    # Always the latest stable build (M5Launcher OTA URL)
-├── v1.3.1.2/
-│   ├── Mini-QMX-ADV_v1.3.1.2.bin           # Versioned archive .bin
-│   ├── src_v1.3.1.2.zip                    # Full source snapshot for that release
+├── v1.4.0/
+│   ├── Mini-QMX-ADV_v1.4.0.bin             # Versioned archive .bin
+│   ├── src_v1.4.0.zip                      # Full source snapshot for that release
 │   └── build_info.txt                      # Build date, size, and SHA256
 └── Mini-QMX-ADV.bin
 ```

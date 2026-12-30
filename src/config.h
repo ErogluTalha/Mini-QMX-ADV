@@ -6,7 +6,7 @@
 // M5Stack Cardputer-Adv Hardware Configuration
 // ============================================================================
 #define APP_NAME            "Mini-QMX-ADV"
-#define APP_VERSION         "1.3.1.3"
+#define APP_VERSION         "1.4.0"
 
 // Display (ST7789V2 1.14" IPS)
 #define SCREEN_W            240
@@ -105,23 +105,34 @@ struct BandPreset {
     uint32_t ft4_hz;
     uint32_t cw_hz;
     uint32_t wspr_hz;
+    uint32_t ssb_hz;
 };
 
 static const BandPreset kBandPresets[] = {
-    { "160m",  1840000UL,  1840000UL,  1836000UL,  1836600UL },
-    { "80m",   3573000UL,  3575500UL,  3560000UL,  3568600UL },
-    { "60m",   5357000UL,  5357000UL,  5351500UL,  5287200UL },
-    { "40m",   7074000UL,  7047500UL,  7030000UL,  7038600UL },
-    { "30m",  10136000UL, 10140000UL, 10116000UL, 10138700UL },
-    { "20m",  14074000UL, 14080000UL, 14060000UL, 14095600UL },
-    { "17m",  18100000UL, 18104000UL, 18086000UL, 18104600UL },
-    { "15m",  21074000UL, 21140000UL, 21060000UL, 21094600UL },
-    { "12m",  24915000UL, 24919000UL, 24906000UL, 24924600UL },
-    { "10m",  28074000UL, 28180000UL, 28060000UL, 28124600UL },
-    { "6m",   50313000UL, 50318000UL, 50090000UL, 50293000UL },
+    { "160m",  1840000UL,  1840000UL,  1836000UL,  1836600UL,  1845000UL },
+    { "80m",   3573000UL,  3575500UL,  3560000UL,  3568600UL,  3700000UL },
+    { "60m",   5357000UL,  5357000UL,  5351500UL,  5287200UL,  5357000UL },
+    { "40m",   7074000UL,  7047500UL,  7030000UL,  7038600UL,  7115000UL },
+    { "30m",  10136000UL, 10140000UL, 10116000UL, 10138700UL, 10130000UL },
+    { "20m",  14074000UL, 14080000UL, 14060000UL, 14095600UL, 14200000UL },
+    { "17m",  18100000UL, 18104000UL, 18086000UL, 18104600UL, 18130000UL },
+    { "15m",  21074000UL, 21140000UL, 21060000UL, 21094600UL, 21200000UL },
+    { "12m",  24915000UL, 24919000UL, 24906000UL, 24924600UL, 24940000UL },
+    { "10m",  28074000UL, 28180000UL, 28060000UL, 28124600UL, 28400000UL },
+    { "6m",   50313000UL, 50318000UL, 50090000UL, 50293000UL, 50150000UL },
 };
 static constexpr size_t kNumBands = sizeof(kBandPresets) / sizeof(kBandPresets[0]);
 static constexpr size_t kDefaultBandIdx = 5; // 20m
+
+// SSB tuning steps and local Cardputer RX audio LPF cutoffs
+static constexpr uint32_t kSsbStepsHz[5] = { 100UL, 500UL, 1000UL, 5000UL, 10000UL };
+static constexpr uint16_t kSsbLpfHz[3]   = { 1800U, 2400U, 2800U };
+
+// SSB Mic TX safety & gain bounds
+#define SSB_TX_TIMEOUT_MS   180000UL // 180 s auto-RX watchdog
+#define SSB_MIC_GAIN_MIN    25
+#define SSB_MIC_GAIN_MAX    200
+#define SSB_MIC_GAIN_DEF    100
 
 // RGB565 UI Color Palette (Ham Radio Dark Theme)
 #define COL_BG          0x0000  // Pure black

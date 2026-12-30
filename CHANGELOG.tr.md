@@ -10,6 +10,26 @@ Her sürümün derlenmiş M5Launcher `.bin` dosyası ve `SHA256` bilgisi `releas
 
 ---
 
+## [v1.4.0] - 2026-12-30
+> **Saha & Donanım Doğrulaması (`30.12.2026`):** Gerçek **QMX+ & Cardputer-Adv** üzerinde **SSB Sesli Haberleşme (RX + Dahili Mikrofon TX)**, **FT8**, **FT4**, **CW** ve **WSPR-2** modlarında sahada canlı test edilmiş ve önerilen **`Tested / Stable`** sürüm olarak doğrulanmıştır.
+
+### Eklendi (SSB Sesli Haberleşme RX/TX, 6 Aşamalı Speech DSP, 5 Sekmeli Menü & FT8 Çözümleme Güçlendirmesi)
+- **Tek USB-C Kablo ile Half-Duplex SSB Sesli Haberleşme ([src/ssb_tx_engine.cpp](src/ssb_tx_engine.cpp), [src/usb_fifo_override.c](src/usb_fifo_override.c), [src/qmx_usb_host.cpp](src/qmx_usb_host.cpp), [src/qmx_cat.cpp](src/qmx_cat.cpp)):**
+  - Özel ESP32-S3 USB-OTG FIFO paylaşımı (`92 RX / 16 NPTX / 92 PTX`, `--wrap=usb_dwc_hal_set_fifo_bias`) ile tek USB-C kablosu üzerinden eşzamanlı **CDC CAT + UAC 1.0 IN + UAC 1.0 OUT** (48 kHz 24-bit stereo).
+  - Harici mikrofon gerekmeden Cardputer-Adv dahili **ES8311 mikrofonu** (ping-pong DMA) ve **hoparlör / 3.5mm** çıkışı ile güvenli half-duplex PTT (`SPACE` aç/kapa, `SS0;/TX;` → `RX;/SS2;`), canlı Mic Gain (`[`/`]`, `%25–%200`), kalibreli **`700 + 1900 Hz` 2-Tone PEP testi (`T`)**, `180 sn` zaman aşımı ve `30m` SSB TX kilidi.
+  - **6 Aşamalı Canlı Speech DSP (`12 kHz`):** 4. derece Butterworth HPF (`300/380 Hz`) + `2.7 kHz` LPF, açılır/kapanır **DX Presence EQ (`+4.5 dB @ 2 kHz`)**, **Adaptif Oda Gürültüsü Kapısı**, seçilebilir **Kompresör (`OFF / Norm 3:1 / DX 6:1`)**, yumuşak `tanhf()` Peak Limiter ve **2. aşama post-limiter `300–2700 Hz` bandpass**.
+  - **Hibrit SSB Ekranı & 5. Özel `[SSB]` Menü Sekmesi ([src/ui_display.cpp](src/ui_display.cpp), [src/main.cpp](src/main.cpp)):** Canlı waterfall + büyük VFO + 24 segment Peak-Hold S-Metre + canlı TX Mic VU metre; menü **`GEN | FTx | CW | SSB | STA`** (`1–5` direkt geçiş) olarak genişletildi ve 7 özel SSB ayarı (`Sideband`, `Tune Step`, `RX Filter`, `Mic Gain`, `TX Comp`, `TX EQ`, `TX Gate`) eklendi.
+- **FT8 / FT4 Çözümleme Kapasitesi & Zayıf Sinyal İyileştirmesi ([platformio.ini](platformio.ini), [src/ft8_engine.cpp](src/ft8_engine.cpp)):**
+  - `FT8_MAX_CANDIDATES` (`40 → 90`, FT4'te `60`), `FT8_LDPC_ITERATIONS` (`12 → 20`) ve `FT8_MAX_DECODED_MSGS` (`24 → 32`) artırıldı.
+  - 6 kHz FT8 girişine IMD üretmeyen yavaş otomatik seviye (`0..+30 dB`, hızlı attack / ~2 sn release) eklendi; zayıf 24-bit QMX+ sesi `ft8_lib` penceresinin ortasına taşınır, güçlü sinyaller kırpılmaz.
+
+### Düzeltildi & Sağlamlaştırıldı
+- **CW `ESC` Oto-Mesaj Kesme Düzeltmesi ([src/qmx_cat.cpp](src/qmx_cat.cpp), [src/main.cpp](src/main.cpp), [src/app_state.h](src/app_state.h)):** QMX+ `KY` oto-mesaj/makro süresi takip edilerek (`cw_tx_end_ms`) gönderim sırasında `ESC` basıldığında menü açmak yerine anında `KY0;`, `KY ;`, `KD0;`, `RX;` ile yayını keser.
+- **SSB Konuşma Boşluğu SWR Koruması ([src/qmx_cat.cpp](src/qmx_cat.cpp)):** Hece arasındaki sıfır-güç sahte SWR sıçramalarını eler (aktif konuşmada ardışık 3 yüksek okuma gerekir), `>= 4.00:1` acil BS170 korumasını ise anında tetikler.
+- **Genel Kararlılık & Temizlik ([src/cw_engine.cpp](src/cw_engine.cpp), [src/ft8_engine.cpp](src/ft8_engine.cpp), [src/wspr_engine.cpp](src/wspr_engine.cpp), [src/storage.cpp](src/storage.cpp), [src/qmx_usb_host.cpp](src/qmx_usb_host.cpp)):** `AlertBeep` hoparlör kanal 0'a alındı (RX monitör kanal 1 çakışması giderildi), aktif TX sırasında hoparlör bip/`Tab`/NVS/Auto-Dim kilitlendi, USB kopuşunda `uac_out_xfers` temizlendi ve ADIF okuma tamponları `288` bayta eşitlendi.
+
+---
+
 ## [v1.3.1.3] - 2026-12-19
 ### Eklendi & İyileştirildi (Sıfır Ek Yük Ergonomi & Kullanım Kolaylığı Paketi)
 - **Gecikmeli (Debounced) NVS Flash Kaydı ([src/storage.h](src/storage.h), [src/storage.cpp](src/storage.cpp), [src/main.cpp](src/main.cpp)):**

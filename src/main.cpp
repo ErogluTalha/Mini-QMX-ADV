@@ -14,6 +14,7 @@
 #include "cw_engine.h"
 #include "ft8_engine.h"
 #include "wspr_engine.h"
+#include "ssb_tx_engine.h"
 #include "ui_display.h"
 
 AppState g_app = {};
@@ -37,6 +38,7 @@ static uint32_t get_band_freq(uint8_t b, OpMode mode) {
         case OpMode::FT4:  return kBandPresets[b].ft4_hz;
         case OpMode::CW:   return kBandPresets[b].cw_hz;
         case OpMode::WSPR: return kBandPresets[b].wspr_hz;
+        case OpMode::SSB:  return kBandPresets[b].ssb_hz;
     }
     return kBandPresets[b].ft8_hz;
 }
@@ -62,10 +64,15 @@ static void apply_band_and_mode(bool send_cat) {
     if (mode != OpMode::WSPR) {
         wspr_engine_stop_tx();
     }
+    ssb_tx_engine_stop();
     if (mode == OpMode::CW) {
         cw_engine_reset();
     } else {
         cw_engine_stop_practice();
+    }
+    if (mode == OpMode::SSB) {
+        g_app.ssb_usb = qmx_cat_default_ssb_is_usb(f);
+        audio_dsp_set_ssb_lpf(g_app.cfg.ssb_lpf_mode);
     }
 
     if (send_cat && qmx_usb_is_cat_ready()) {
@@ -82,7 +89,7 @@ static void apply_band_and_mode(bool send_cat) {
 
 static void cycle_mode() {
     app_state_lock();
-    uint8_t next = ((uint8_t)g_app.cfg.mode + 1U) % 4U;
+    uint8_t next = ((uint8_t)g_app.cfg.mode + 1U) % 5U;
     g_app.cfg.mode = (OpMode)next;
     OpMode m = g_app.cfg.mode;
     app_state_unlock();
@@ -91,7 +98,8 @@ static void cycle_mode() {
     const char* msg = (m == OpMode::FT8)  ? "Mode: FT8 (15s DIGI)" :
                       (m == OpMode::FT4)  ? "Mode: FT4 (7.5s DIGI)" :
                       (m == OpMode::CW)   ? "Mode: CW (Morse)" :
-                                            "Mode: WSPR-2 Beacon";
+                      (m == OpMode::WSPR) ? "Mode: WSPR-2 Beacon" :
+                                            "Mode: SSB (Mic PTT)";
     app_set_toast(msg, 1800);
 }
 
@@ -248,7 +256,7 @@ static void cycle_wf_contrast() {
 }
 
 static void handle_menu_select() {
-    uint8_t tab = g_app.menu_tab & 3U;
+    uint8_t tab = (g_app.menu_tab < 5U) ? g_app.menu_tab : 0U;
     int8_t  cur = g_app.menu_cursor;
 
     if (tab == 0) {
@@ -389,6 +397,69 @@ static void handle_menu_select() {
                 char pt[28];
                 snprintf(pt, sizeof(pt), "CW Pitch: %u Hz", (unsigned)p);
                 app_set_toast(pt, 1500);
+                break;
+            }
+            default:
+                g_app.overlay = UiOverlay::NONE;
+                break;
+        }
+    } else if (tab == 3) {
+        // SSB: Sideband, Tune Step, RX Filter, Mic Gain, TX Comp, TX EQ, TX Gate
+        static const char* kStepLbls[5] = { "100Hz", "500Hz", "1kHz", "5kHz", "10kHz" };
+        static const char* kLpfLbls[3]  = { "1.8 kHz", "2.4 kHz", "2.8 kHz" };
+        switch (cur) {
+            case 0: {
+                bool next_usb = !g_app.ssb_usb;
+                qmx_cat_set_ssb_sideband(next_usb);
+                app_set_toast(next_usb ? "Sideband: USB (MD2)" : "Sideband: LSB (MD1)", 1600);
+                break;
+            }
+            case 1: {
+                uint8_t sidx = (g_app.cfg.ssb_step_idx <= 4) ? g_app.cfg.ssb_step_idx : 2;
+                g_app.cfg.ssb_step_idx = (uint8_t)((sidx + 1U) % 5U);
+                storage_save_config(&g_app.cfg);
+                char st[24];
+                snprintf(st, sizeof(st), "SSB Step: %s", kStepLbls[g_app.cfg.ssb_step_idx]);
+                app_set_toast(st, 1500);
+                break;
+            }
+            case 2: {
+                uint8_t nf = (uint8_t)((g_app.cfg.ssb_lpf_mode + 1U) % 3U);
+                g_app.cfg.ssb_lpf_mode = nf;
+                audio_dsp_set_ssb_lpf(nf);
+                storage_save_config(&g_app.cfg);
+                char ft[28];
+                snprintf(ft, sizeof(ft), "SSB LPF: %s", kLpfLbls[nf]);
+                app_set_toast(ft, 1600);
+                break;
+            }
+            case 3: {
+                uint8_t ng = (uint8_t)(g_app.cfg.ssb_mic_gain + 25U);
+                if (ng > SSB_MIC_GAIN_MAX) ng = SSB_MIC_GAIN_MIN;
+                g_app.cfg.ssb_mic_gain = ng;
+                storage_save_config(&g_app.cfg);
+                char mt[24];
+                snprintf(mt, sizeof(mt), "Mic Gain: %u%%", (unsigned)ng);
+                app_set_toast(mt, 1500);
+                break;
+            }
+            case 4: {
+                g_app.cfg.ssb_tx_comp = (uint8_t)((g_app.cfg.ssb_tx_comp + 1U) % 3U);
+                storage_save_config(&g_app.cfg);
+                static const char* kCT[3] = { "SSB Comp: OFF", "SSB Comp: Norm (3:1)", "SSB Comp: DX (6:1)" };
+                app_set_toast(kCT[g_app.cfg.ssb_tx_comp], 1800);
+                break;
+            }
+            case 5: {
+                g_app.cfg.ssb_tx_eq = g_app.cfg.ssb_tx_eq ? 0 : 1;
+                storage_save_config(&g_app.cfg);
+                app_set_toast(g_app.cfg.ssb_tx_eq ? "SSB TX EQ: DX (+4.5dB)" : "SSB TX EQ: Flat", 1800);
+                break;
+            }
+            case 6: {
+                g_app.cfg.ssb_tx_gate = !g_app.cfg.ssb_tx_gate;
+                storage_save_config(&g_app.cfg);
+                app_set_toast(g_app.cfg.ssb_tx_gate ? "SSB Gate: Adapt ON" : "SSB Gate: OFF", 1600);
                 break;
             }
             default:
@@ -613,22 +684,22 @@ static void handle_keyboard() {
             return;
         }
 
-        // Category tab switching inside MENU: 1..4 direct jump, , (left), / or Tab (right)
+        // Category tab switching inside MENU: 1..5 direct jump, , (left), / or Tab (right)
         if (g_app.overlay == UiOverlay::MENU) {
-            if (first_ch >= '1' && first_ch <= '4') {
+            if (first_ch >= '1' && first_ch <= '5') {
                 g_app.menu_tab    = (uint8_t)(first_ch - '1');
                 g_app.menu_cursor = 0;
                 g_app.ui_dirty    = true;
                 return;
             }
             if (first_ch == ',') {
-                g_app.menu_tab    = (uint8_t)((g_app.menu_tab + 3U) & 3U);
+                g_app.menu_tab    = (uint8_t)((g_app.menu_tab + 4U) % 5U);
                 g_app.menu_cursor = 0;
                 g_app.ui_dirty    = true;
                 return;
             }
             if (first_ch == '/' || st.tab) {
-                g_app.menu_tab    = (uint8_t)((g_app.menu_tab + 1U) & 3U);
+                g_app.menu_tab    = (uint8_t)((g_app.menu_tab + 1U) % 5U);
                 g_app.menu_cursor = 0;
                 g_app.ui_dirty    = true;
                 return;
@@ -713,15 +784,23 @@ static void handle_keyboard() {
 
     // --- Main Screen Global Shortcuts ---
     if (st.tab) {
+        if (g_app.ssb_tx_active || g_app.ft8_tx_active || g_app.wspr_tx_active) return;
         cycle_mode();
         return;
     }
 
     if (is_esc) {
+        bool cw_tx_busy = (g_app.cfg.mode == OpMode::CW &&
+                           g_app.cw_tx_end_ms != 0 &&
+                           (int32_t)(g_app.cw_tx_end_ms - millis()) > 0);
         if (g_app.ft8_tx_enabled || g_app.ft8_tx_active ||
             g_app.wspr_tx_enabled || g_app.wspr_tx_active ||
+            g_app.ssb_tx_active || cw_tx_busy ||
             g_app.radio_tx || g_app.cw_practice_active) {
-            if (g_app.cw_practice_active) {
+            if (g_app.ssb_tx_active) {
+                ssb_tx_engine_stop();
+                app_set_toast("SSB TX Stopped", 1500);
+            } else if (g_app.cw_practice_active) {
                 cw_engine_stop_practice();
                 app_set_toast("CW Practice Stopped", 1500);
             } else if (g_app.wspr_tx_enabled || g_app.wspr_tx_active) {
@@ -730,6 +809,7 @@ static void handle_keyboard() {
                 ft8_engine_stop_tx();
             } else {
                 qmx_cat_abort_cw();
+                app_set_toast("CW TX Aborted", 1600);
             }
         } else {
             g_app.overlay     = UiOverlay::MENU;
@@ -920,6 +1000,103 @@ static void handle_keyboard() {
         return;
     }
 
+    // --- SSB Mode Keybindings (Toggle PTT via SPACE, live Mic Gain via [/]) ---
+    if (g_app.cfg.mode == OpMode::SSB) {
+        char c = (char)tolower((unsigned char)first_ch);
+        if (c == ' ') {
+            ssb_tx_engine_toggle();
+            g_app.ui_dirty = true;
+            return;
+        }
+        if (c == 't') {
+            ssb_tx_engine_toggle_tone();
+            g_app.ui_dirty = true;
+            return;
+        }
+        if (c == '[') {
+            uint8_t ng = (g_app.cfg.ssb_mic_gain >= SSB_MIC_GAIN_MIN + 10)
+                             ? (uint8_t)(g_app.cfg.ssb_mic_gain - 10)
+                             : SSB_MIC_GAIN_MIN;
+            g_app.cfg.ssb_mic_gain = ng;
+            storage_request_save_config();
+            char mt[24];
+            snprintf(mt, sizeof(mt), "Mic Gain: %u%%", (unsigned)ng);
+            app_set_toast(mt, 1400);
+            g_app.ui_dirty = true;
+            return;
+        }
+        if (c == ']') {
+            uint8_t ng = (g_app.cfg.ssb_mic_gain + 10 <= SSB_MIC_GAIN_MAX)
+                             ? (uint8_t)(g_app.cfg.ssb_mic_gain + 10)
+                             : SSB_MIC_GAIN_MAX;
+            g_app.cfg.ssb_mic_gain = ng;
+            storage_request_save_config();
+            char mt[24];
+            snprintf(mt, sizeof(mt), "Mic Gain: %u%%", (unsigned)ng);
+            app_set_toast(mt, 1400);
+            g_app.ui_dirty = true;
+            return;
+        }
+        // Ignore retuning/band/sideband keys while actively transmitting!
+        if (g_app.ssb_tx_active) return;
+
+        if (handle_shared_key(c)) return;
+        static const char* kStepLbls[5] = { "100Hz", "500Hz", "1kHz", "5kHz", "10kHz" };
+        static const char* kLpfLbls[3]  = { "1.8 kHz", "2.4 kHz", "2.8 kHz" };
+        uint8_t sidx = (g_app.cfg.ssb_step_idx <= 4) ? g_app.cfg.ssb_step_idx : 2;
+        uint32_t step = kSsbStepsHz[sidx];
+        switch (c) {
+            case ',': {
+                uint32_t f = (g_app.radio_freq_hz > 1800000UL + step) ? (g_app.radio_freq_hz - step) : 1800000UL;
+                g_app.radio_freq_hz = f;
+                qmx_cat_set_freq(f);
+                break;
+            }
+            case '/': {
+                uint32_t f = (g_app.radio_freq_hz + step <= 54000000UL) ? (g_app.radio_freq_hz + step) : 54000000UL;
+                g_app.radio_freq_hz = f;
+                qmx_cat_set_freq(f);
+                break;
+            }
+            case ';': {
+                g_app.cfg.ssb_step_idx = (uint8_t)((sidx + 1U) % 5U);
+                storage_request_save_config();
+                char st[24];
+                snprintf(st, sizeof(st), "Step: %s", kStepLbls[g_app.cfg.ssb_step_idx]);
+                app_set_toast(st, 1400);
+                break;
+            }
+            case '.': {
+                g_app.cfg.ssb_step_idx = (uint8_t)((sidx + 4U) % 5U);
+                storage_request_save_config();
+                char st[24];
+                snprintf(st, sizeof(st), "Step: %s", kStepLbls[g_app.cfg.ssb_step_idx]);
+                app_set_toast(st, 1400);
+                break;
+            }
+            case 's': {
+                bool next_usb = !g_app.ssb_usb;
+                qmx_cat_set_ssb_sideband(next_usb);
+                app_set_toast(next_usb ? "Sideband: USB (MD2)" : "Sideband: LSB (MD1)", 1600);
+                break;
+            }
+            case 'f': {
+                uint8_t nf = (uint8_t)((g_app.cfg.ssb_lpf_mode + 1U) % 3U);
+                g_app.cfg.ssb_lpf_mode = nf;
+                audio_dsp_set_ssb_lpf(nf);
+                storage_request_save_config();
+                char ft[28];
+                snprintf(ft, sizeof(ft), "SSB LPF: %s", kLpfLbls[nf]);
+                app_set_toast(ft, 1600);
+                break;
+            }
+            default:
+                break;
+        }
+        g_app.ui_dirty = true;
+        return;
+    }
+
     // --- CW Mode-Specific Fn Keybindings ---
     if (fn) {
         char c = (char)tolower((unsigned char)first_ch);
@@ -1042,9 +1219,12 @@ static void cat_poll_task(void* arg) {
 
 void setup() {
     auto cfg = M5.config();
-    cfg.internal_spk = true;  // ES8311 speaker / 3.5mm jack for offline CW Morse practice
-    cfg.internal_mic = false;
+    cfg.internal_spk = true;  // ES8311 speaker / 3.5mm jack for RX monitor & CW practice
+    cfg.internal_mic = true;  // Enable ES8311 mic config for Cardputer-Adv SSB PTT
     M5Cardputer.begin(cfg, true); // Cardputer-Adv TCA8418 I2C keyboard
+    // ES8311 is half-duplex: keep Speaker active by default until SSB PTT is toggled ON
+    M5Cardputer.Mic.end();
+    M5Cardputer.Speaker.begin();
 
     g_app.mutex            = xSemaphoreCreateMutex();
     g_app.log_del_confirm  = -1;
@@ -1059,6 +1239,7 @@ void setup() {
     M5Cardputer.Speaker.setVolume(g_app.cfg.spk_volume);
 
     g_app.radio_freq_hz = get_band_freq(g_app.cfg.band_idx, g_app.cfg.mode);
+    g_app.ssb_usb       = qmx_cat_default_ssb_is_usb(g_app.radio_freq_hz);
 
     ui_init();
 
@@ -1069,7 +1250,7 @@ void setup() {
     M5Cardputer.Display.drawString(APP_NAME, SCREEN_W / 2, 36);
     M5Cardputer.Display.setTextSize(1);
     M5Cardputer.Display.setTextColor(COL_TEXT, COL_BG);
-    M5Cardputer.Display.drawString("FT8 | FT4 | CW | WSPR  v" APP_VERSION, SCREEN_W / 2, 62);
+    M5Cardputer.Display.drawString("FT8/FT4/CW/WSPR/SSB  v" APP_VERSION, SCREEN_W / 2, 62);
 
     // Play the user's callsign in Morse code FIRST, completely isolated from USB Host & CAT init
     cw_engine_play_splash_callsign(g_app.cfg.callsign);
@@ -1092,6 +1273,7 @@ void setup() {
     cw_engine_init();
     bool ft8_ok  = ft8_engine_init();
     wspr_engine_init();
+    ssb_tx_engine_init();
 
     xTaskCreatePinnedToCore(cat_poll_task, "qmx_cat", 3072, nullptr, 1, nullptr, 1);
 
@@ -1124,7 +1306,7 @@ void loop() {
     uint32_t now = millis();
 
     // Auto-dimmer for portable battery saving (never dims while actively transmitting)
-    if (g_app.cfg.auto_dim_sec > 0 && !g_app.disp_dimmed && !g_app.radio_tx) {
+    if (g_app.cfg.auto_dim_sec > 0 && !g_app.disp_dimmed && !g_app.radio_tx && !g_app.ssb_tx_active) {
         if ((now - g_app.last_activity_ms) >= (uint32_t)g_app.cfg.auto_dim_sec * 1000UL) {
             g_app.disp_dimmed = true;
             ui_apply_brightness();

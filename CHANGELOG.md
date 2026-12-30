@@ -10,6 +10,26 @@ Each release's compiled M5Launcher `.bin`, source snapshot, and `SHA256` checksu
 
 ---
 
+## [v1.4.0] - 2026-12-30
+> **On-Air Hardware Verification (`30.12.2026`):** Field-tested on air on real **QMX+ & Cardputer-Adv** hardware across **SSB Voice (RX + Onboard Mic TX)**, **FT8**, **FT4**, **CW**, and **WSPR-2** — verified stable and promoted to recommended **`Tested / Stable`** release.
+
+### Added (SSB Voice RX/TX, 6-Stage Speech DSP, 5-Tab Menu & FT8 Decode Boost)
+- **Full Half-Duplex SSB Voice Mode over Single USB-C Cable ([src/ssb_tx_engine.cpp](src/ssb_tx_engine.cpp), [src/usb_fifo_override.c](src/usb_fifo_override.c), [src/qmx_usb_host.cpp](src/qmx_usb_host.cpp), [src/qmx_cat.cpp](src/qmx_cat.cpp)):**
+  - Custom ESP32-S3 USB-OTG FIFO split (`92 RX / 16 NPTX / 92 PTX` via `--wrap=usb_dwc_hal_set_fifo_bias`) enables simultaneous **CDC CAT + UAC 1.0 IN + UAC 1.0 OUT** (48 kHz 24-bit stereo) over one USB-C cable.
+  - Uses Cardputer-Adv's built-in **ES8311 microphone** (ping-pong DMA callback) and **speaker / 3.5mm jack** with safe half-duplex switching (`SPACE` toggle PTT, `SS0;/TX;` → `RX;/SS2;`), live Mic Gain (`[`/`]`, `25%–200%`), calibrated **`700 + 1900 Hz` 2-Tone PEP test (`T`)**, `180 s` timeout, and `30m` SSB TX block.
+  - **6-Stage Real-Time Speech DSP (`12 kHz`):** 4th-order Butterworth HPF (`300/380 Hz`) + `2.7 kHz` LPF, toggleable **DX Presence EQ (`+4.5 dB @ 2 kHz`)**, **Adaptive Room-Noise Gate**, selectable **Speech Compressor (`OFF / Norm 3:1 / DX 6:1`)**, smooth `tanhf()` peak limiter, and **2nd-stage post-limiter `300–2700 Hz` bandpass**.
+  - **Fixed Hybrid SSB Screen & Dedicated 5th `[SSB]` Menu Tab ([src/ui_display.cpp](src/ui_display.cpp), [src/main.cpp](src/main.cpp)):** Live waterfall + large VFO + 24-segment Peak-Hold S-Meter + live TX Mic VU meter; expanded menu to **`GEN | FTx | CW | SSB | STA`** (`1–5` direct jump) with 7 dedicated SSB controls (`Sideband`, `Tune Step`, `RX Filter`, `Mic Gain`, `TX Comp`, `TX EQ`, `TX Gate`).
+- **FT8 / FT4 Decode Capacity & Weak-Signal Boost ([platformio.ini](platformio.ini), [src/ft8_engine.cpp](src/ft8_engine.cpp)):**
+  - Raised `FT8_MAX_CANDIDATES` (`40 → 90`, `60` on FT4), `FT8_LDPC_ITERATIONS` (`12 → 20`), and `FT8_MAX_DECODED_MSGS` (`24 → 32`).
+  - Added IMD-free slow auto-leveling (`0..+30 dB`, fast attack / ~2 s release) on the 6 kHz FT8 input so low-level 24-bit QMX+ USB audio sits cleanly inside `ft8_lib`'s 8-bit waterfall range without clipping strong signals.
+
+### Fixed & Hardened
+- **CW `ESC` Auto-Message Abort ([src/qmx_cat.cpp](src/qmx_cat.cpp), [src/main.cpp](src/main.cpp), [src/app_state.h](src/app_state.h)):** Tracks queued QMX+ `KY` CW auto-message duration (`cw_tx_end_ms`) so pressing `ESC` immediately aborts the transmission (`KY0;`, `KY ;`, `KD0;`, `RX;`) instead of opening the menu.
+- **SSB Speech-Gap SWR Debounce ([src/qmx_cat.cpp](src/qmx_cat.cpp)):** Filters brief false SWR bridge spikes during zero-power SSB speech gaps (requires 3 consecutive high readings during voice modulation) while keeping instant BS170 emergency trip at `>= 4.00:1`.
+- **General Stability & Cleanup ([src/cw_engine.cpp](src/cw_engine.cpp), [src/ft8_engine.cpp](src/ft8_engine.cpp), [src/wspr_engine.cpp](src/wspr_engine.cpp), [src/storage.cpp](src/storage.cpp), [src/qmx_usb_host.cpp](src/qmx_usb_host.cpp)):** Moved `AlertBeep` to speaker ch 0 (eliminating RX monitor ch 1 clash), blocked speaker beeps/Tab/NVS/auto-dim during active TX, freed `uac_out_xfers` on USB disconnect, and unified ADIF read buffers to `288` bytes.
+
+---
+
 ## [v1.3.1.3] - 2026-12-19
 ### Added & Improved (Zero-Load Ergonomics & Field UX Pack)
 - **Debounced (Lazy) NVS Flash Saving ([src/storage.h](src/storage.h), [src/storage.cpp](src/storage.cpp), [src/main.cpp](src/main.cpp)):**

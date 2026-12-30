@@ -520,7 +520,10 @@ static void run_ftx_decode(uint8_t slot_parity) {
     static float    slot_dts[FT8_MAX_DECODED_MSGS];
     int seen_cnt = 0;
 
-    int num_cands = ftx_find_candidates(&s_mon.wf, FT8_MAX_CANDIDATES, candidates, 10);
+    bool     is_ft4  = (s_mon_proto == FTX_PROTOCOL_FT4);
+    int      cand_cap = is_ft4 ? 60 : FT8_MAX_CANDIDATES;
+    if (cand_cap > FT8_MAX_CANDIDATES) cand_cap = FT8_MAX_CANDIDATES;
+    int num_cands = ftx_find_candidates(&s_mon.wf, cand_cap, candidates, 10);
 
     char mycall[12];
     uint8_t cur_band;
@@ -531,7 +534,6 @@ static void run_ftx_decode(uint8_t slot_parity) {
     app_state_unlock();
 
     uint32_t utc_now = time_sync_utc_seconds();
-    bool     is_ft4  = (s_mon_proto == FTX_PROTOCOL_FT4);
     float    slot_s  = is_ft4 ? FT4_SLOT_TIME : FT8_SLOT_TIME;
     bool     cleared_cycle = false;
     bool     any_for_me    = false;
@@ -883,10 +885,27 @@ void ft8_engine_reconfigure_protocol(OpMode mode) {
 
 void ft8_engine_push_6k(const float* samples, size_t count) {
     if (!s_ring6k || !samples) return;
+    // Slow, IMD-free auto-leveling (0..+30 dB) so quiet 24-bit QMX+ USB audio
+    // sits squarely inside ft8_lib's 8-bit (-120..0 dBFS) waterfall window without clipping.
+    static float s_env6k = 0.01f;
     for (size_t i = 0; i < count; ++i) {
+        float x  = samples[i];
+        float ax = fabsf(x);
+        if (ax > s_env6k) s_env6k += 0.05f * (ax - s_env6k);      // Fast attack prevents strong-signal clip
+        else              s_env6k += 0.00008f * (ax - s_env6k);   // ~2 s release keeps gain flat across symbols
+        if (s_env6k < 0.0005f) s_env6k = 0.0005f;
+
+        float g = 0.25f / s_env6k;
+        if (g < 1.0f)  g = 1.0f;
+        if (g > 32.0f) g = 32.0f;
+
+        float y = x * g;
+        if (y >  0.98f) y =  0.98f;
+        if (y < -0.98f) y = -0.98f;
+
         uint32_t next = (s_ring_head + 1) % kFt8RingSize;
         if (next != s_ring_tail) {
-            s_ring6k[s_ring_head] = samples[i];
+            s_ring6k[s_ring_head] = y;
             s_ring_head = next;
         }
     }
@@ -1117,16 +1136,20 @@ void ft8_engine_toggle_tx() {
 }
 
 void ft8_engine_stop_tx() {
+    bool was_armed  = g_app.ft8_tx_enabled;
+    bool was_active = g_app.ft8_tx_active;
     app_state_lock();
     g_app.ft8_tx_enabled = false;
     g_app.qso_step       = QsoStep::IDLE;
     g_app.dx_call[0]     = '\0';
     g_app.ui_dirty       = true;
     app_state_unlock();
-    if (g_app.ft8_tx_active || g_app.radio_tx) {
+    if (was_active) {
         qmx_cat_tone_off_and_rx();
     }
-    app_set_toast("TX Stopped", 1500);
+    if (was_armed || was_active) {
+        app_set_toast("TX Stopped", 1500);
+    }
 }
 
 void ft8_engine_clear_messages() {

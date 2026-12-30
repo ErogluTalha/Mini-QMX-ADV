@@ -77,7 +77,7 @@ static void load_b4_from_sd() {
     File f = SD.open(kAdifPath, FILE_READ);
     if (!f) return;
 
-    char line[256];
+    char line[288];
     uint32_t total = 0;
     while (f.available()) {
         size_t n = f.readBytesUntil('\n', line, sizeof(line) - 1);
@@ -119,6 +119,12 @@ void storage_load_config(StationConfig* cfg) {
     cfg->cw_wpm          = CW_DEFAULT_WPM;
     cfg->cw_squelch      = 0;  // 0=Normal, 1=Strict, 2=Sensitive
     cfg->cw_view         = 0;  // 0=Decode, 1=Zero-Beat, 2..4=Morse Cheat Sheets 1..3
+    cfg->ssb_step_idx    = 2;  // 1 kHz default SSB tuning step
+    cfg->ssb_lpf_mode    = 1;  // 2.4 kHz default local RX audio LPF
+    cfg->ssb_mic_gain    = SSB_MIC_GAIN_DEF;
+    cfg->ssb_tx_comp     = 1;    // 0=OFF, 1=Norm, 2=DX
+    cfg->ssb_tx_eq       = 0;    // 0=Flat, 1=DX (+4.5dB @ 2kHz)
+    cfg->ssb_tx_gate     = true; // Noise gate ON by default
     cfg->wf_gain        = 25;
     cfg->wf_palette     = 0;  // 0=Classic (WSJT-X dark/gold), 1=Mono, 2=Green, 3=Rainbow
     cfg->wf_contrast    = 1;  // 0=Normal, 1=Sharp, 2=Ultra
@@ -152,7 +158,7 @@ void storage_load_config(StationConfig* cfg) {
     cfg->band_idx = (b < kNumBands) ? b : kDefaultBandIdx;
 
     uint8_t m = s_prefs.getUChar("mode", 0);
-    cfg->mode = (m <= (uint8_t)OpMode::WSPR) ? (OpMode)m : OpMode::FT8;
+    cfg->mode = (m <= (uint8_t)OpMode::SSB) ? (OpMode)m : OpMode::FT8;
 
     cfg->ft8_tx_hz = s_prefs.getUShort("ft8hz", 1500);
     if (cfg->ft8_tx_hz < 250 || cfg->ft8_tx_hz > 2750) cfg->ft8_tx_hz = 1500;
@@ -170,6 +176,25 @@ void storage_load_config(StationConfig* cfg) {
 
     cfg->cw_view = s_prefs.getUChar("cwview", 0);
     if (cfg->cw_view > 4) cfg->cw_view = 0;
+
+    cfg->ssb_step_idx = s_prefs.getUChar("ssbstep", 2);
+    if (cfg->ssb_step_idx > 4) cfg->ssb_step_idx = 2;
+
+    cfg->ssb_lpf_mode = s_prefs.getUChar("ssblpf", 1);
+    if (cfg->ssb_lpf_mode > 2) cfg->ssb_lpf_mode = 1;
+
+    cfg->ssb_mic_gain = s_prefs.getUChar("micgn", SSB_MIC_GAIN_DEF);
+    if (cfg->ssb_mic_gain < SSB_MIC_GAIN_MIN || cfg->ssb_mic_gain > SSB_MIC_GAIN_MAX) {
+        cfg->ssb_mic_gain = SSB_MIC_GAIN_DEF;
+    }
+
+    cfg->ssb_tx_comp = s_prefs.getUChar("ssbcmp", 1);
+    if (cfg->ssb_tx_comp > 2) cfg->ssb_tx_comp = 1;
+
+    cfg->ssb_tx_eq = s_prefs.getUChar("ssbeq", 0);
+    if (cfg->ssb_tx_eq > 1) cfg->ssb_tx_eq = 0;
+
+    cfg->ssb_tx_gate = s_prefs.getBool("ssbgat", true);
 
     cfg->wf_gain = s_prefs.getUChar("wfgain", 25);
     if (cfg->wf_gain > 60) cfg->wf_gain = 25;
@@ -225,6 +250,12 @@ void storage_save_config(const StationConfig* cfg) {
     s_prefs.putUChar("cwwpm", cfg->cw_wpm);
     s_prefs.putUChar("cwsql", cfg->cw_squelch);
     s_prefs.putUChar("cwview", cfg->cw_view);
+    s_prefs.putUChar("ssbstep", cfg->ssb_step_idx);
+    s_prefs.putUChar("ssblpf", cfg->ssb_lpf_mode);
+    s_prefs.putUChar("micgn", cfg->ssb_mic_gain);
+    s_prefs.putUChar("ssbcmp", cfg->ssb_tx_comp);
+    s_prefs.putUChar("ssbeq", cfg->ssb_tx_eq);
+    s_prefs.putBool("ssbgat", cfg->ssb_tx_gate);
     s_prefs.putUChar("wfgain", cfg->wf_gain);
     s_prefs.putUChar("wfpal", cfg->wf_palette);
     s_prefs.putUChar("wfcon", cfg->wf_contrast);
@@ -250,7 +281,7 @@ void storage_request_save_config() {
 }
 
 void storage_poll_save(const StationConfig* cfg) {
-    if (!s_cfg_dirty || !cfg || g_app.radio_tx) return;
+    if (!s_cfg_dirty || !cfg || g_app.radio_tx || g_app.ssb_tx_active) return;
     if ((millis() - s_cfg_dirty_ms) >= 2000UL) {
         s_cfg_dirty = false;
         storage_save_config(cfg);
@@ -458,7 +489,7 @@ int storage_load_recent_qsos(AdifLogEntry* out_entries, int max_entries, uint32_
     AdifLogEntry* ring = (AdifLogEntry*)calloc((size_t)max_entries, sizeof(AdifLogEntry));
     if (!ring) { f.close(); return 0; }
 
-    char line[256];
+    char line[288];
     while (f.available()) {
         size_t n = f.readBytesUntil('\n', line, sizeof(line) - 1);
         line[n] = '\0';

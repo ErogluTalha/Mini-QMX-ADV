@@ -58,6 +58,44 @@ def copy_m5launcher_bin(source, target, env):
 
     version = read_app_version(project_dir)
     release_root = os.path.join(project_dir, "release")
+
+    # Beta safety guard: NEVER touch release/latest/, release/Mini-QMX-ADV.bin, or release/v*/
+    if "beta" in version.lower():
+        if "ssb-tx-beta" in version.lower():
+            beta_name = "ssb-tx-beta"
+        elif "ssb-rx-beta" in version.lower():
+            beta_name = "ssb-rx-beta"
+        else:
+            beta_name = f"beta-{version}"
+        beta_dir = os.path.join(release_root, beta_name)
+        os.makedirs(beta_dir, exist_ok=True)
+        beta_bin = os.path.join(beta_dir, f"Mini-QMX-ADV_{beta_name}.bin")
+        shutil.copy2(src_bin, beta_bin)
+
+        size_bytes = os.path.getsize(beta_bin)
+        size_kb = size_bytes / 1024.0
+        digest = sha256_file(beta_bin)
+        now_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+        info_path = os.path.join(beta_dir, "build_info.txt")
+        with open(info_path, "w", encoding="utf-8") as f:
+            f.write(f"App      : Mini-QMX-ADV (BETA BUILD - release/latest untouched)\n")
+            f.write(f"Version  : v{version}\n")
+            f.write(f"Branch   : {beta_name}\n")
+            f.write(f"Built    : {now_str}\n")
+            f.write(f"Binary   : Mini-QMX-ADV_{beta_name}.bin\n")
+            f.write(f"Size     : {size_bytes} bytes ({size_kb:.1f} KB)\n")
+            f.write(f"SHA256   : {digest}\n")
+
+        print("\n============================================================")
+        print(f" Mini-QMX-ADV BETA Binary Ready!  (v{version})")
+        print(f" Beta Bin  : {beta_bin}")
+        print(f" BuildInfo : {info_path}")
+        print(f" Size      : {size_kb:.1f} KB  |  SHA256: {digest[:16]}...")
+        print(" NOTE: release/latest/ and release/v*/ were NOT modified!")
+        print("============================================================\n")
+        return
+
     ver_dir = os.path.join(release_root, f"v{version}")
     latest_dir = os.path.join(release_root, "latest")
     os.makedirs(ver_dir, exist_ok=True)
@@ -80,7 +118,7 @@ def copy_m5launcher_bin(source, target, env):
 
     info_path = os.path.join(ver_dir, "build_info.txt")
     with open(info_path, "w", encoding="utf-8") as f:
-        f.write(f"App      : Mini-QMX-ADV (QMX+ FT8/FT4/CW/WSPR for M5Stack Cardputer-Adv)\n")
+        f.write(f"App      : Mini-QMX-ADV (QMX+ FT8/FT4/CW/WSPR/SSB for M5Stack Cardputer-Adv)\n")
         f.write(f"Version  : v{version}\n")
         f.write(f"Built    : {now_str}\n")
         f.write(f"Binary   : Mini-QMX-ADV_v{version}.bin\n")

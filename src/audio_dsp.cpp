@@ -45,6 +45,9 @@ struct Biquad {
 
 static Biquad s_lpf48;
 static Biquad s_lpf12;
+static Biquad s_ssb_lpf;
+static volatile uint8_t s_ssb_lpf_req = 1;
+static uint8_t          s_ssb_lpf_cur = 255;
 static uint8_t s_decim4_phase = 0;
 static uint8_t s_decim2_phase = 0;
 
@@ -94,6 +97,7 @@ static void rx_audio_mon_task(void* arg) {
                      !g_app.radio_tx &&
                      !g_app.ft8_tx_active &&
                      !g_app.wspr_tx_active &&
+                     !g_app.ssb_tx_active &&
                      !g_app.cw_practice_active;
 
         if (!allow) {
@@ -248,6 +252,9 @@ static void compute_waterfall_frame() {
 bool audio_dsp_init() {
     s_lpf48.set_lpf(48000.0f, 3400.0f);
     s_lpf12.set_lpf(12000.0f, 2800.0f);
+    audio_dsp_set_ssb_lpf(g_app.cfg.ssb_lpf_mode);
+    s_ssb_lpf.set_lpf(12000.0f, (float)kSsbLpfHz[s_ssb_lpf_req]);
+    s_ssb_lpf_cur = s_ssb_lpf_req;
 
     s_wf_fft_cfg = kiss_fftr_alloc(WF_FFT_SIZE, 0, nullptr, nullptr);
     s_wf_window  = (float*)malloc(WF_FFT_SIZE * sizeof(float));
@@ -274,7 +281,7 @@ void audio_dsp_on_usb_audio(const float* samples, size_t count, uint32_t sample_
 
     // Disable waterfall FFT & decoder feeds while transmitting so TX leakage never scrolls or corrupts AGC/floor
     static bool s_was_tx = false;
-    const bool is_tx = (g_app.radio_tx || g_app.ft8_tx_active || g_app.wspr_tx_active);
+    const bool is_tx = (g_app.radio_tx || g_app.ft8_tx_active || g_app.wspr_tx_active || g_app.ssb_tx_active);
     if (is_tx) {
         if (!s_was_tx) {
             s_was_tx     = true;
@@ -292,6 +299,11 @@ void audio_dsp_on_usb_audio(const float* samples, size_t count, uint32_t sample_
 
     uint8_t decim = (uint8_t)(sample_rate / DSP_SAMPLE_RATE);
     if (decim < 1) decim = 1;
+
+    if (s_ssb_lpf_cur != s_ssb_lpf_req) {
+        s_ssb_lpf_cur = s_ssb_lpf_req;
+        s_ssb_lpf.set_lpf(12000.0f, (float)kSsbLpfHz[s_ssb_lpf_cur]);
+    }
 
     size_t n12 = 0;
     size_t n6  = 0;
@@ -314,8 +326,9 @@ void audio_dsp_on_usb_audio(const float* samples, size_t count, uint32_t sample_
 
         // Push 12 kHz sample to RX Audio Monitor ring with smooth Digital AGC (+72 dB max)
         // Handles QMX+ 24-bit no-antenna floor (~-79 dBFS = 0.00011) up to strong S9+ signals!
-        if (g_app.cfg.rx_audio_mon && !g_app.radio_tx && !g_app.cw_practice_active) {
-            float ay = fabsf(y48);
+        if (g_app.cfg.rx_audio_mon && !g_app.radio_tx && !g_app.ssb_tx_active && !g_app.cw_practice_active) {
+            float mon_in = (g_app.cfg.mode == OpMode::SSB) ? s_ssb_lpf.process(y48) : y48;
+            float ay = fabsf(mon_in);
             // Fast attack (~2 ms), slow release (~250 ms) @ 12 kHz
             if (ay > s_mon_agc_env) {
                 s_mon_agc_env += 0.04f * (ay - s_mon_agc_env);
@@ -329,7 +342,7 @@ void audio_dsp_on_usb_audio(const float* samples, size_t count, uint32_t sample_
             if (gain > 4000.0f) gain = 4000.0f;
             if (gain < 1.0f)    gain = 1.0f;
 
-            float out = y48 * gain;
+            float out = mon_in * gain;
             // Smooth soft limiter (prevents harsh clipping on strong clicks/QRN)
             out = out / (1.0f + 0.5f * fabsf(out));
 
@@ -408,4 +421,9 @@ uint16_t audio_dsp_find_clear_tx_hz(uint16_t min_hz, uint16_t max_hz) {
 void audio_dsp_stop_rx_monitor() {
     s_mon_tail = s_mon_head;
     M5Cardputer.Speaker.stop(kMonSpkChannel);
+}
+
+void audio_dsp_set_ssb_lpf(uint8_t mode) {
+    if (mode > 2) mode = 1;
+    s_ssb_lpf_req = mode;
 }

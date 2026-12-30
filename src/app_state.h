@@ -9,7 +9,8 @@ enum class OpMode : uint8_t {
     FT8  = 0,
     FT4  = 1,
     CW   = 2,
-    WSPR = 3
+    WSPR = 3,
+    SSB  = 4
 };
 
 inline bool is_ftx_mode(OpMode m) {
@@ -80,12 +81,18 @@ struct StationConfig {
     char     grid[8];         // e.g. "KN41"
     char     qso_date[10];    // Last known UTC date "YYYYMMDD" (NVS persisted)
     uint8_t  band_idx;        // Index into kBandPresets
-    OpMode   mode;            // FT8, FT4, CW, or WSPR
+    OpMode   mode;            // FT8, FT4, CW, WSPR, or SSB
     uint16_t ft8_tx_hz;       // FT8/FT4 TX audio tone offset (default 1500 Hz)
     uint16_t cw_pitch_hz;     // CW filter pitch (default 700 Hz)
     uint8_t  cw_wpm;          // CW keyer WPM (default 18)
     uint8_t  cw_squelch;      // CW decoder squelch: 0=Normal, 1=Strict, 2=Sensitive
     uint8_t  cw_view;         // CW screen view: 0=Decode, 1=Zero-Beat, 2..4=Morse Cheat Sheets 1..3
+    uint8_t  ssb_step_idx;    // SSB tuning step index (0=100Hz..4=10kHz, default 2=1kHz)
+    uint8_t  ssb_lpf_mode;    // Local RX audio LPF (0=1.8k, 1=2.4k, 2=2.8k)
+    uint8_t  ssb_mic_gain;    // Cardputer ES8311 mic gain % (25..200, default 100)
+    uint8_t  ssb_tx_comp;     // SSB TX speech compressor: 0=OFF, 1=Norm, 2=DX
+    uint8_t  ssb_tx_eq;       // SSB TX EQ: 0=Flat, 1=DX (+4.5dB @ 2kHz)
+    bool     ssb_tx_gate;     // SSB TX noise gate: true=ON, false=OFF
     uint8_t  wf_gain;         // Waterfall gain offset (0..60, default 25)
     uint8_t  wf_palette;      // 0=Classic(WSJT-X), 1=Mono, 2=Green, 3=Rainbow
     uint8_t  wf_contrast;     // 0=Normal, 1=Sharp (default), 2=Ultra
@@ -121,6 +128,11 @@ struct AppState {
     int8_t            battery_pct;      // Cardputer-Adv battery % (0..100, -1=unknown)
     volatile int16_t  smeter_db;        // QMX+ S-meter reading from SM;
     volatile bool     smeter_valid;
+    volatile bool     ssb_usb;          // true=USB (MD2;), false=LSB (MD1;)
+    volatile bool     uac_out_ready;    // True when QMX+ UAC 1.0 AudioStreaming OUT ep found
+    volatile bool     ssb_tx_active;    // Active Cardputer Mic -> QMX+ SSB voice TX
+    volatile float    ssb_mic_vu;       // Live processed mic level (0.0 .. 1.0)
+    uint32_t          ssb_tx_start_ms;  // millis() when SSB TX started (180s watchdog)
     volatile uint16_t swr_x100;         // QMX+ TX SWR in hundredths from SW; (121=1.21)
     volatile bool     swr_tripped;      // Set true if SWR guard aborted TX
 
@@ -169,6 +181,7 @@ struct AppState {
     uint16_t          cw_tx_len;
     volatile bool     cw_tone_active;     // Real-time CW carrier detector indicator
     volatile bool     cw_practice_active; // Playing offline Morse audio via speaker
+    uint32_t          cw_tx_end_ms;       // Estimated end millis() of queued QMX+ KY CW auto-message (0=idle)
     char              cw_practice_msg[40];// Currently playing practice text
     float             cw_est_wpm;         // Estimated RX WPM
     float             cw_snr_db;          // Estimated CW tone SNR
@@ -190,7 +203,7 @@ struct AppState {
 
     // UI state
     UiOverlay         overlay;
-    uint8_t           menu_tab;         // 0=GEN, 1=FTx, 2=CW, 3=STA
+    uint8_t           menu_tab;         // 0=GEN, 1=FTx, 2=CW, 3=SSB, 4=STA
     int8_t            menu_cursor;
     int8_t            log_del_confirm;  // >=0 when awaiting 2nd DEL press to confirm QSO delete in VIEW_LOG
     bool              disp_dimmed;      // True when auto-dimmer lowered backlight
