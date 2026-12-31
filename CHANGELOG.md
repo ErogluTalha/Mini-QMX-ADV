@@ -10,6 +10,16 @@ Each release's compiled M5Launcher `.bin`, source snapshot, and `SHA256` checksu
 
 ---
 
+## [v1.5.0.2] - 2026-12-31
+### Fixed (FatFS Long File Names for `/Mini-QMX-ADV/` SD Directory & ADIF Logging)
+- **Enabled FatFS Long File Names (`CONFIG_FATFS_LFN_HEAP=y`) ([sdkconfig.defaults](sdkconfig.defaults), [sdkconfig.cardputer-adv](sdkconfig.cardputer-adv)):**
+  - ESP-IDF defaulted to `CONFIG_FATFS_LFN_NONE=y` (strict 8.3 filenames only), which silently rejected `SD.mkdir("/Mini-QMX-ADV")` (12 chars) and blocked writing `qmx_log.adi`, `config_backup.txt`, and Voice Keyer `.pcm` files.
+- **Hardened SD Initialization & ADIF Log Creation ([src/storage.cpp](src/storage.cpp)):**
+  - Holds Cap LoRa SX1262 CS (`GPIO 5`) `HIGH` before `SD.begin()` so the shared SPI bus mounts cleanly even with Cap LoRa+GPS attached.
+  - Added copy-and-remove fallback for legacy `/qmx_log.adi` migration, pre-creates `/Mini-QMX-ADV/qmx_log.adi` with the ADIF 3.1.4 `<EOH>` header on first boot, and ensures `/Mini-QMX-ADV` exists before every QSO write.
+
+---
+
 ## [v1.5.0.1] - 2026-12-31
 ### Fixed (`WARN: FTx Low RAM!` Boot Allocation & Contiguous DRAM Optimization)
 - **Fixed `WARN: FTx Low RAM!` & FT8/FT4 Decoder Startup Failure ([src/main.cpp](src/main.cpp), [lib/ft8_lib/common/monitor.c](lib/ft8_lib/common/monitor.c)):**

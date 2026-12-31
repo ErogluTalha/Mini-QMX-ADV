@@ -10,6 +10,16 @@ Her sürümün derlenmiş M5Launcher `.bin` dosyası ve `SHA256` bilgisi `releas
 
 ---
 
+## [v1.5.0.2] - 2026-12-31
+### Düzeltildi (`/Mini-QMX-ADV/` SD Klasörü & ADIF Log Kaydı için FatFS Uzun Dosya Adı Desteği)
+- **FatFS Uzun Dosya Adı (LFN) Desteği Açıldı (`CONFIG_FATFS_LFN_HEAP=y`) ([sdkconfig.defaults](sdkconfig.defaults), [sdkconfig.cardputer-adv](sdkconfig.cardputer-adv)):**
+  - ESP-IDF varsayılan olarak `CONFIG_FATFS_LFN_NONE=y` (sadece 8.3 kısa dosya adları) ile derlendiği için `SD.mkdir("/Mini-QMX-ADV")` (12 karakter) sessizce başarısız oluyor; `qmx_log.adi`, `config_backup.txt` ve Voice Keyer `.pcm` dosyaları oluşturulamıyordu.
+- **SD Başlatma & ADIF Log Yazımı Sağlamlaştırıldı ([src/storage.cpp](src/storage.cpp)):**
+  - Ortak SPI hattında Cap LoRa+GPS takılıyken SD montajının etkilenmemesi için `SD.begin()` öncesinde Cap LoRa SX1262 CS (`GPIO 5`) pini `HIGH` seviyesine çekiliyor.
+  - Eski `/qmx_log.adi` taşımasına kopyala+sil yedeği eklendi; ilk açılışta `/Mini-QMX-ADV/qmx_log.adi` dosyası ADIF 3.1.4 `<EOH>` başlığı ile otomatik oluşturuluyor ve her QSO yazımında klasör varlığı garanti altına alınıyor.
+
+---
+
 ## [v1.5.0.1] - 2026-12-31
 ### Düzeltildi (`WARN: FTx Low RAM!` Açılış Bellek Hatası & Bitişik DRAM Optimizasyonu)
 - **`WARN: FTx Low RAM!` & FT8/FT4 Çözümleme Başlatma Hatası Düzeltildi ([src/main.cpp](src/main.cpp), [lib/ft8_lib/common/monitor.c](lib/ft8_lib/common/monitor.c)):**

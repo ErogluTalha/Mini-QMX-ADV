@@ -98,7 +98,28 @@ static void load_b4_from_sd() {
 
 } // namespace
 
+static void ensure_adif_file_ready() {
+    if (!g_app.sd_mounted) return;
+    if (!SD.exists(APP_SD_DIR)) {
+        SD.mkdir(APP_SD_DIR);
+    }
+    if (!SD.exists(kAdifPath)) {
+        File f = SD.open(kAdifPath, FILE_WRITE);
+        if (f) {
+            f.println("Mini-QMX-ADV (Cardputer-Adv) ADIF Log");
+            f.println("<ADIF_VER:5>3.1.4");
+            f.println("<PROGRAMID:12>Mini-QMX-ADV");
+            f.println("<EOH>");
+            f.close();
+        }
+    }
+}
+
 void storage_init() {
+    // Hold Cap LoRa SX1262 CS HIGH before mounting SD on shared SPI bus (SCK=40, MISO=39, MOSI=14)
+    pinMode(CAP_LORA_CS_PIN, OUTPUT);
+    digitalWrite(CAP_LORA_CS_PIN, HIGH);
+
     s_sd_spi.begin(SD_SPI_SCK_PIN, SD_SPI_MISO_PIN, SD_SPI_MOSI_PIN, SD_SPI_CS_PIN);
     if (SD.begin(SD_SPI_CS_PIN, s_sd_spi, 20000000)) {
         g_app.sd_mounted = true;
@@ -107,8 +128,25 @@ void storage_init() {
         }
         // Seamless one-time migration of legacy root /qmx_log.adi -> /Mini-QMX-ADV/qmx_log.adi
         if (SD.exists("/qmx_log.adi") && !SD.exists(kAdifPath)) {
-            SD.rename("/qmx_log.adi", kAdifPath);
+            if (!SD.rename("/qmx_log.adi", kAdifPath)) {
+                File src = SD.open("/qmx_log.adi", FILE_READ);
+                File dst = SD.open(kAdifPath, FILE_WRITE);
+                if (src && dst) {
+                    uint8_t buf[256];
+                    while (src.available()) {
+                        size_t n = src.read(buf, sizeof(buf));
+                        if (n > 0) dst.write(buf, n);
+                    }
+                    src.close();
+                    dst.close();
+                    SD.remove("/qmx_log.adi");
+                } else {
+                    if (src) src.close();
+                    if (dst) dst.close();
+                }
+            }
         }
+        ensure_adif_file_ready();
         load_b4_from_sd();
     } else {
         g_app.sd_mounted = false;
@@ -380,6 +418,9 @@ static bool write_adif_record_to_sd(const char* dx_call, const char* dx_grid,
         return false;
     }
 
+    if (!SD.exists(APP_SD_DIR)) {
+        SD.mkdir(APP_SD_DIR);
+    }
     bool need_header = !SD.exists(kAdifPath);
     File f = SD.open(kAdifPath, FILE_APPEND);
     if (!f) {

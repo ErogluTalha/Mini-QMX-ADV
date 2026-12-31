@@ -39,5 +39,10 @@ CONFIG_USB_HOST_RESUME_RECOVERY_MS=20
 CONFIG_USB_HOST_SUSPEND_ENTRY_MS=20
 # CONFIG_USB_HOST_HUBS_SUPPORTED is not set
 
+# --- Enable FatFS Long File Names (LFN) for /Mini-QMX-ADV/ & config_backup.txt ---
+# CONFIG_FATFS_LFN_NONE is not set
+CONFIG_FATFS_LFN_HEAP=y
+CONFIG_FATFS_MAX_LFN=128
+
 # --- Disable Bluetooth to maximize internal SRAM headroom ---
 # CONFIG_BT_ENABLED is not set
