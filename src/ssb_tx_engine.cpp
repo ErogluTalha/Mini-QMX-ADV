@@ -78,12 +78,14 @@ struct Biquad {
 
 // Shared 6-Stage 12 kHz Speech DSP Chain (used identically by Live Mic TX, Voice Keyer Rec, and Mic Test)
 struct SsbSpeechDsp {
-    Biquad  hpf1, hpf2, lpf, eq_peak, post_hpf, post_lpf;
-    uint8_t cur_eq      = 0;
-    float   raw_env     = 0.0f;
-    float   noise_floor = 0.002f;
-    float   comp_env    = 0.0f;
-    float   vu_smooth   = 0.0f;
+    Biquad   hpf1, hpf2, lpf, eq_peak, post_hpf, post_lpf;
+    uint8_t  cur_eq      = 0;
+    float    raw_env     = 0.0f;
+    float    noise_floor = 0.0010f;
+    float    gate_gain   = 1.0f;
+    uint16_t gate_hold   = 0;
+    float    comp_env    = 0.0f;
+    float    vu_smooth   = 0.0f;
 
     void reset(uint8_t eq_mode) {
         cur_eq = eq_mode;
@@ -95,7 +97,9 @@ struct SsbSpeechDsp {
         post_hpf.set_hpf(12000.0f, 300.0f, 0.7071f);
         post_lpf.set_lpf(12000.0f, 2700.0f, 0.7071f);
         raw_env     = 0.0f;
-        noise_floor = 0.002f;
+        noise_floor = 0.0010f;
+        gate_gain   = 1.0f;
+        gate_hold   = 3360; // Start open (280 ms) so first syllable is never clipped
         comp_env    = 0.0f;
         vu_smooth   = 0.0f;
     }
@@ -122,31 +126,37 @@ struct SsbSpeechDsp {
                 y = eq_peak.process(y);
             }
 
-            float gate_gain = 1.0f;
+            // Broadcast-style VOX-hangover Noise Gate (280 ms hold, smooth 1ms/100ms ramp, -16.5 dB floor)
+            // Tuned for Cardputer-Adv ES8311 raw mic levels so soft consonants ("Wh-", "S", "F") never chop.
+            float g_apply = 1.0f;
             if (gate_on) {
                 float ax = fabsf(y);
-                if (ax > raw_env) raw_env += 0.12f * (ax - raw_env);
-                else              raw_env += 0.0015f * (ax - raw_env);
+                if (ax > raw_env) raw_env += 0.15f * (ax - raw_env);
+                else              raw_env += 0.0012f * (ax - raw_env);
 
+                // Track true room silence only (never ratchet up during speech tails!)
                 if (raw_env < noise_floor) {
-                    noise_floor += 0.02f * (raw_env - noise_floor);
-                } else if (raw_env < noise_floor * 2.2f) {
-                    noise_floor += 0.0004f * (raw_env - noise_floor);
+                    noise_floor += 0.01f * (raw_env - noise_floor);
+                } else if (raw_env < noise_floor * 1.5f) {
+                    noise_floor += 0.00005f * (raw_env - noise_floor);
                 }
-                if (noise_floor < 0.0012f) noise_floor = 0.0012f;
-                if (noise_floor > 0.012f)  noise_floor = 0.012f;
+                if (noise_floor < 0.0006f) noise_floor = 0.0006f;
+                if (noise_floor > 0.0045f) noise_floor = 0.0045f;
 
-                float thr_lo = noise_floor * 1.8f;
-                float thr_hi = noise_floor * 3.8f;
-                if (raw_env < thr_lo) {
-                    gate_gain = 0.04f;
-                } else if (raw_env < thr_hi) {
-                    float t = (raw_env - thr_lo) / (thr_hi - thr_lo);
-                    gate_gain = 0.04f + t * 0.96f;
+                float thr_open = noise_floor * 1.6f;
+                if (raw_env >= thr_open) {
+                    gate_hold = 3360; // 280 ms hangover @ 12 kHz
+                } else if (gate_hold > 0) {
+                    gate_hold--;
                 }
+
+                float target_g = (gate_hold > 0) ? 1.0f : 0.15f;
+                if (target_g > gate_gain) gate_gain += 0.08f * (target_g - gate_gain);
+                else                      gate_gain += 0.0008f * (target_g - gate_gain);
+                g_apply = gate_gain;
             }
 
-            y *= (user_gain * gate_gain);
+            y *= (user_gain * g_apply);
 
             float comp_g = 1.0f;
             if (comp_mode > 0) {
@@ -340,7 +350,7 @@ static void run_vk_play_speaker(const char* path) {
     g_app.ssb_vk_start_ms = millis();
     g_app.ui_dirty        = true;
     M5Cardputer.Speaker.setVolume(g_app.cfg.spk_volume > 0 ? g_app.cfg.spk_volume : 180);
-    app_set_toast("Playing Back Mic DSP Test...", 2800);
+    app_set_toast("Playing Back Mic DSP Test...", 4500);
 
     int bidx = 0;
     while (!s_stop_req && f.available() >= (int)(kMicChunk * sizeof(int16_t))) {
@@ -472,7 +482,7 @@ static void ssb_tx_task(void* arg) {
         if (op == ReqOp::VK_MIC_TEST) {
             bool ok = run_vk_record_to_sd(dsp, APP_SD_MICTEST_PATH, 5,
                                           (uint32_t)SSB_MICTEST_SEC * 1000UL,
-                                          "MIC TEST: Speak (3s)...");
+                                          "MIC TEST: Speak (5s)...");
             if (ok && !s_stop_req) {
                 run_vk_play_speaker(APP_SD_MICTEST_PATH);
             } else {

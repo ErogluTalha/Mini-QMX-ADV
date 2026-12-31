@@ -10,6 +10,15 @@ Her sürümün derlenmiş M5Launcher `.bin` dosyası ve `SHA256` bilgisi `releas
 
 ---
 
+## [v1.5.0.3] - 2026-12-31
+### Düzeltildi (SSB Noise Gate Hece Kesilmesi & 5 sn Mic DSP Testi)
+- **SSB Adaptif Noise Gate, VOX-Hangover Ses Kapısına Yükseltildi ([src/ssb_tx_engine.cpp](src/ssb_tx_engine.cpp)):**
+  - Konuşma sonrasında `noise_floor` eşiğini yukarı çekip yumuşak ünsüzleri/kelimeleri (ör. *"Oscar Whiskey Oscar"* derken *"Whiskey"*) kesen sıfır-beklemeli kapı yerine; **280 ms hangover tutma süresi**, ES8311 mikrofon seviyesine kalibre gürültü tabanı (`0.0006–0.0045`), sadece gerçek sessizlikte yavaş adaptasyon, yumuşak `1 ms / 100 ms` geçiş ve doğal `-16.5 dB` (`0.15`) taban eklendi.
+- **Mic DSP Testi (Parrot) 5 Saniyeye Çıkarıldı ([src/config.h](src/config.h), [src/ui_display.cpp](src/ui_display.cpp), [src/ssb_tx_engine.cpp](src/ssb_tx_engine.cpp)):**
+  - `SSB_MICTEST_SEC` süresi `3 sn → 5 sn` yapıldı (`SPACE` ile istenirse erken durdurulabilir); tam çağrı işareti fonetik testi kesilmeden kaydedilir.
+
+---
+
 ## [v1.5.0.2] - 2026-12-31
 ### Düzeltildi (`/Mini-QMX-ADV/` SD Klasörü & ADIF Log Kaydı için FatFS Uzun Dosya Adı Desteği)
 - **FatFS Uzun Dosya Adı (LFN) Desteği Açıldı (`CONFIG_FATFS_LFN_HEAP=y`) ([sdkconfig.defaults](sdkconfig.defaults), [sdkconfig.cardputer-adv](sdkconfig.cardputer-adv)):**

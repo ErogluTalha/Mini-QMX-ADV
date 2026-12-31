@@ -1483,7 +1483,7 @@ static void draw_overlay_contents(LovyanGFX& d, int ox, int oy, int ow, int oh) 
         else            snprintf(rows[0], 36, "1: CQ1  (Empty)  [R:Record]");
         if (d2 > 0.05f) snprintf(rows[1], 36, "2: CQ2  (%.1fs)  [ENT:TX R:Rec]", d2);
         else            snprintf(rows[1], 36, "2: CQ2  (Empty)  [R:Record]");
-        snprintf(rows[2], 36, "3: Mic DSP Test (3s -> Spk)");
+        snprintf(rows[2], 36, "3: Mic DSP Test (5s -> Spk)");
 
         for (int i = 0; i < 3; ++i) {
             int y = oy + 21 + i * 16;
@@ -1499,7 +1499,7 @@ static void draw_overlay_contents(LovyanGFX& d, int ox, int oy, int ow, int oh) 
                                  (vk == 2) ? "REC CQ2 (NO RF) - SPC Stop" :
                                  (vk == 3) ? "TX CQ1 ACTIVE - SPC Stop" :
                                  (vk == 4) ? "TX CQ2 ACTIVE - SPC Stop" :
-                                 (vk == 5) ? "MIC TEST: SPEAK NOW (3s)..." :
+                                 (vk == 5) ? "MIC TEST: SPEAK NOW (5s)..." :
                                              "PLAYING BACK MIC DSP TEST...";
             d.fillRect(ox + 4, oy + 69, ow - 8, 12, (vk == 3 || vk == 4) ? 0x6000 : 0x0320);
             d.setTextColor(TFT_WHITE, (vk == 3 || vk == 4) ? 0x6000 : 0x0320);

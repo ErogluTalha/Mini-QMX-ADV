@@ -6,7 +6,7 @@
 // M5Stack Cardputer-Adv Hardware Configuration
 // ============================================================================
 #define APP_NAME            "Mini-QMX-ADV"
-#define APP_VERSION         "1.5.0.2"
+#define APP_VERSION         "1.5.0.3"
 
 // Display (ST7789V2 1.14" IPS)
 #define SCREEN_W            240
@@ -147,7 +147,7 @@ static constexpr uint16_t kSsbLpfHz[3]   = { 1800U, 2400U, 2800U };
 #define SSB_MIC_GAIN_MAX    200
 #define SSB_MIC_GAIN_DEF    100
 #define SSB_VK_MAX_SEC      8        // Max Voice Keyer CQ recording length (seconds)
-#define SSB_MICTEST_SEC     3        // 3-second Mic DSP Test record-and-playback
+#define SSB_MICTEST_SEC     5        // 5-second Mic DSP Test record-and-playback (SPACE stops early)
 #define NUM_MEM_CHANNELS    8        // 8 quick frequency memory slots (M1..M8)
 
 // RGB565 UI Color Palette (Ham Radio Dark Theme)

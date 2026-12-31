@@ -10,6 +10,15 @@ Each release's compiled M5Launcher `.bin`, source snapshot, and `SHA256` checksu
 
 ---
 
+## [v1.5.0.3] - 2026-12-31
+### Fixed (SSB Speech Noise Gate Syllable Chopping & 5s Mic DSP Test)
+- **Upgraded SSB Adaptive Noise Gate to VOX-Hangover Voice Gate ([src/ssb_tx_engine.cpp](src/ssb_tx_engine.cpp)):**
+  - Replaced the fast-closing zero-hold gate (which ratcheted `noise_floor` up during speech tails and chopped soft consonants like `"Wh-"` in `"Oscar Whiskey Oscar"`) with a **280 ms hangover hold timer**, ES8311-calibrated noise floor cap (`0.0006–0.0045`), ultra-slow silence-only adaptation, smooth `1 ms / 100 ms` gain ramp, and a natural `-16.5 dB` (`0.15`) closed floor.
+- **Extended Mic DSP Test (Parrot) to 5 Seconds ([src/config.h](src/config.h), [src/ui_display.cpp](src/ui_display.cpp), [src/ssb_tx_engine.cpp](src/ssb_tx_engine.cpp)):**
+  - Increased `SSB_MICTEST_SEC` from `3 s → 5 s` (with `SPACE` to stop early anytime) so full phonetic callsigns record cleanly without clipping the end.
+
+---
+
 ## [v1.5.0.2] - 2026-12-31
 ### Fixed (FatFS Long File Names for `/Mini-QMX-ADV/` SD Directory & ADIF Logging)
 - **Enabled FatFS Long File Names (`CONFIG_FATFS_LFN_HEAP=y`) ([sdkconfig.defaults](sdkconfig.defaults), [sdkconfig.cardputer-adv](sdkconfig.cardputer-adv)):**
