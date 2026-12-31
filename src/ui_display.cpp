@@ -427,9 +427,11 @@ static void draw_waterfall() {
                               (vk == 4) ? "TX VOICE CQ2" :
                               (vk == 5) ? "MIC TEST REC" :
                               (vk == 6) ? "MIC TEST PLAY" :
+                              (vk == 7) ? "PREV CQ1 (NO RF)" :
+                              (vk == 8) ? "PREV CQ2 (NO RF)" :
                               (ssb_tx_engine_is_tone() ? "SSB 2-TONE" : "SSB MIC TX");
             char hdr[42];
-            if (vk == 1 || vk == 2) {
+            if (vk == 1 || vk == 2 || vk == 7 || vk == 8) {
                 snprintf(hdr, sizeof(hdr), "%s  %lus / %us", lbl, (unsigned long)el_s, (unsigned)SSB_VK_MAX_SEC);
             } else if (vk == 5 || vk == 6) {
                 snprintf(hdr, sizeof(hdr), "%s  %lus / %us", lbl, (unsigned long)el_s, (unsigned)SSB_MICTEST_SEC);
@@ -1279,7 +1281,7 @@ static void draw_overlay_contents(LovyanGFX& d, int ox, int oy, int ow, int oh) 
         d.setTextDatum(TL_DATUM);
         d.drawFastHLine(ox + 4, oy + 18, ow - 8, COL_BORDER);
 
-        char items[12][34];
+        char items[14][34];
         int total = ui_menu_tab_item_count(tab);
         if (tab == 0) {
             // GEN: General / Memory / Display / Audio / Help
@@ -1300,10 +1302,13 @@ static void draw_overlay_contents(LovyanGFX& d, int ox, int oy, int ow, int oh) 
             const char* mod_s = ft8_engine_cq_mod_str(g_app.cfg.cq_modifier);
             snprintf(items[0], 34, "CQ Type  : CQ %s", mod_s[0] ? mod_s : "(Std)");
             snprintf(items[1], 34, "FTx Slot : %s", g_app.cfg.ft8_tx_even ? "EVEN" : "ODD");
-            snprintf(items[2], 34, "Auto QSO : %s", g_app.cfg.ft8_auto_seq ? "ON" : "OFF");
-            snprintf(items[3], 34, "RX Filter: %s (ALL/CQ/NEW)", ft8_filter_name(g_app.cfg.ft8_filter));
-            snprintf(items[4], 34, "Auto-DT Clock Sync");
-            snprintf(items[5], 34, "WSPR Hop : %s", wspr_engine_hop_label(g_app.cfg.wspr_hop_mode));
+            snprintf(items[2], 34, "Hold TX  : %s", g_app.cfg.ft8_hold_tx ? "ON (Split)" : "OFF (Follow)");
+            if (g_app.cfg.ft8_retry_max > 0) snprintf(items[3], 34, "Auto-Rtry: %u Cycles", (unsigned)g_app.cfg.ft8_retry_max);
+            else                             snprintf(items[3], 34, "Auto-Rtry: OFF (Inf)");
+            snprintf(items[4], 34, "Auto QSO : %s", g_app.cfg.ft8_auto_seq ? "ON" : "OFF");
+            snprintf(items[5], 34, "RX Filter: %s (ALL/CQ/NEW)", ft8_filter_name(g_app.cfg.ft8_filter));
+            snprintf(items[6], 34, "Auto-DT Clock Sync");
+            snprintf(items[7], 34, "WSPR Hop : %s", wspr_engine_hop_label(g_app.cfg.wspr_hop_mode));
         } else if (tab == 2) {
             // CW: Morse Keyer / Views / Squelch / Macros
             snprintf(items[0], 34, "CW Macros (1-4)");
@@ -1331,27 +1336,32 @@ static void draw_overlay_contents(LovyanGFX& d, int ox, int oy, int ow, int oh) 
             snprintf(items[8], 34, "TX EQ    : %s", g_app.cfg.ssb_tx_eq ? "DX (+4.5dB)" : "Flat");
             snprintf(items[9], 34, "TX Gate  : %s", g_app.cfg.ssb_tx_gate ? "Adapt ON" : "OFF");
         } else {
-            // STA: Station / GPS Source / Clock / Protection / Log / Stats
+            // STA: Station / POTA-SOTA / GPS Source / Clock / Protection / Log / Stats / SD Restore / USB Diag
             char dstr[10] = {};
             bool has_dt = time_sync_format_date(dstr, sizeof(dstr));
+            static const char* kSigNames[3] = { "OFF", "POTA", "SOTA" };
+            uint8_t sm = (g_app.cfg.sig_mode <= 2) ? g_app.cfg.sig_mode : 0;
             snprintf(items[0], 34, "Callsign : %s", g_app.cfg.callsign);
             snprintf(items[1], 34, "Grid     : %s", g_app.cfg.grid);
-            snprintf(items[2], 34, "GPS Src  : %s", cap_gps_source_label(g_app.cfg.gps_source));
-            snprintf(items[3], 34, "Sync GPS Time & Date");
-            snprintf(items[4], 34, "Set UTC Time Manually");
-            snprintf(items[5], 34, "UTC Date : %s%s",
+            snprintf(items[2], 34, "Act Mode : %s (ADIF SIG)", kSigNames[sm]);
+            snprintf(items[3], 34, "My Ref   : %s", g_app.cfg.sig_ref[0] ? g_app.cfg.sig_ref : "(None)");
+            snprintf(items[4], 34, "GPS Src  : %s", cap_gps_source_label(g_app.cfg.gps_source));
+            snprintf(items[5], 34, "Sync GPS Time & Date");
+            snprintf(items[6], 34, "Set UTC Time Manually");
+            snprintf(items[7], 34, "UTC Date : %s%s",
                      has_dt ? dstr : (g_app.cfg.qso_date[0] ? g_app.cfg.qso_date : "Not Set"),
                      g_app.time_from_cap ? " CAP" : (g_app.date_from_qmx ? " GPS" : (g_app.date_synced ? " OK" : "")));
             if (g_app.cfg.swr_limit_x100 > 0) {
-                snprintf(items[6], 34, "SWR Guard: %u.%02u:1",
+                snprintf(items[8], 34, "SWR Guard: %u.%02u:1",
                          (unsigned)(g_app.cfg.swr_limit_x100 / 100),
                          (unsigned)(g_app.cfg.swr_limit_x100 % 100));
             } else {
-                snprintf(items[6], 34, "SWR Guard: OFF");
+                snprintf(items[8], 34, "SWR Guard: OFF");
             }
-            snprintf(items[7], 34, "View QSO Log (%lu)", (unsigned long)g_app.qso_logged_count);
-            snprintf(items[8], 34, "QSO Stats (Band/Mode)");
-            snprintf(items[9], 34, "USB Host Diagnostics");
+            snprintf(items[9],  34, "View QSO Log (%lu)", (unsigned long)g_app.qso_logged_count);
+            snprintf(items[10], 34, "QSO Stats (Band/Mode)");
+            snprintf(items[11], 34, "SD Restore (Backup)");
+            snprintf(items[12], 34, "USB Host Diagnostics");
         }
 
         int cur = g_app.menu_cursor;
@@ -1408,11 +1418,13 @@ static void draw_overlay_contents(LovyanGFX& d, int ox, int oy, int ow, int oh) 
              g_app.overlay == UiOverlay::EDIT_GRID ||
              g_app.overlay == UiOverlay::EDIT_TIME ||
              g_app.overlay == UiOverlay::EDIT_DATE ||
+             g_app.overlay == UiOverlay::EDIT_SIG_REF ||
              g_app.overlay == UiOverlay::PROMPT_QSO_DATE) {
         const char* title = (g_app.overlay == UiOverlay::EDIT_CALLSIGN)   ? "EDIT CALLSIGN (e.g. TA1ABC)" :
                             (g_app.overlay == UiOverlay::EDIT_GRID)       ? "EDIT GRID SQUARE (4 chars)" :
                             (g_app.overlay == UiOverlay::EDIT_TIME)       ? "SET UTC TIME (HHMMSS)" :
                             (g_app.overlay == UiOverlay::EDIT_DATE)       ? "SET UTC DATE (YYYYMMDD)" :
+                            (g_app.overlay == UiOverlay::EDIT_SIG_REF)    ? "MY POTA/SOTA REF (e.g. TR-0042)" :
                                                                             "QSO DATE (YYYYMMDD) -> ADIF";
         d.setTextColor(g_app.overlay == UiOverlay::PROMPT_QSO_DATE ? COL_YELLOW : COL_CYAN, 0x0861);
         d.drawString(title, ox + 8, oy + 6);
@@ -1479,10 +1491,10 @@ static void draw_overlay_contents(LovyanGFX& d, int ox, int oy, int ow, int oh) 
         float d1 = ssb_vk_get_duration_sec(0);
         float d2 = ssb_vk_get_duration_sec(1);
         char rows[3][36];
-        if (d1 > 0.05f) snprintf(rows[0], 36, "1: CQ1  (%.1fs)  [ENT:TX R:Rec]", d1);
-        else            snprintf(rows[0], 36, "1: CQ1  (Empty)  [R:Record]");
-        if (d2 > 0.05f) snprintf(rows[1], 36, "2: CQ2  (%.1fs)  [ENT:TX R:Rec]", d2);
-        else            snprintf(rows[1], 36, "2: CQ2  (Empty)  [R:Record]");
+        if (d1 > 0.05f) snprintf(rows[0], 36, "1: CQ1 (%.1fs) [ENT:TX P:Prev]", d1);
+        else            snprintf(rows[0], 36, "1: CQ1 (Empty) [R:Record]");
+        if (d2 > 0.05f) snprintf(rows[1], 36, "2: CQ2 (%.1fs) [ENT:TX P:Prev]", d2);
+        else            snprintf(rows[1], 36, "2: CQ2 (Empty) [R:Record]");
         snprintf(rows[2], 36, "3: Mic DSP Test (5s -> Spk)");
 
         for (int i = 0; i < 3; ++i) {
@@ -1500,17 +1512,19 @@ static void draw_overlay_contents(LovyanGFX& d, int ox, int oy, int ow, int oh) 
                                  (vk == 3) ? "TX CQ1 ACTIVE - SPC Stop" :
                                  (vk == 4) ? "TX CQ2 ACTIVE - SPC Stop" :
                                  (vk == 5) ? "MIC TEST: SPEAK NOW (5s)..." :
-                                             "PLAYING BACK MIC DSP TEST...";
+                                 (vk == 6) ? "PLAYING BACK MIC DSP TEST..." :
+                                 (vk == 7) ? "PREVIEW CQ1 (NO RF) - SPC Stop" :
+                                             "PREVIEW CQ2 (NO RF) - SPC Stop";
             d.fillRect(ox + 4, oy + 69, ow - 8, 12, (vk == 3 || vk == 4) ? 0x6000 : 0x0320);
             d.setTextColor(TFT_WHITE, (vk == 3 || vk == 4) ? 0x6000 : 0x0320);
             d.drawString(st_txt, ox + 10, oy + 71);
         } else {
             d.setTextColor(COL_DIM, 0x0861);
-            d.drawString("SD 12kHz DSP PCM (No RF on Rec/Test)", ox + 6, oy + 71);
+            d.drawString("SD 12kHz DSP PCM (No RF on Prev/Rec)", ox + 6, oy + 71);
         }
         d.drawFastHLine(ox + 4, oy + 84, ow - 8, COL_BORDER);
         d.setTextColor(COL_DIM, 0x0861);
-        d.drawString("[ENT]Play/Tst [R]Rec [DEL]Clr", ox + 10, oy + 87);
+        d.drawString("[ENT]TX/Tst [P]Prev [R]Rec [DEL]", ox + 6, oy + 87);
     }
     else if (g_app.overlay == UiOverlay::MEM_CHANNELS) {
         d.setTextColor(COL_CYAN, 0x0861);
@@ -1796,10 +1810,10 @@ void ui_apply_brightness() {
 int ui_menu_tab_item_count(uint8_t tab) {
     switch ((tab < 5U) ? tab : 0U) {
         case 0:  return 11; // GEN
-        case 1:  return 6;  // FTx
+        case 1:  return 8;  // FTx
         case 2:  return 6;  // CW
         case 3:  return 10; // SSB
-        default: return 10; // STA
+        default: return 13; // STA
     }
 }
 

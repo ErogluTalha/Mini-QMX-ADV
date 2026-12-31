@@ -10,6 +10,21 @@ Each release's compiled M5Launcher `.bin`, source snapshot, and `SHA256` checksu
 
 ---
 
+## [v1.5.1] - 2026-12-31
+### Added (Voice Keyer Preview, SD Settings Restore, POTA/SOTA ADIF & FT8 Hold TX / Auto-Retry)
+- **Voice Keyer Local Preview (`P` in `K` Overlay) ([src/ssb_tx_engine.h](src/ssb_tx_engine.h), [src/ssb_tx_engine.cpp](src/ssb_tx_engine.cpp), [src/ui_display.cpp](src/ui_display.cpp), [src/main.cpp](src/main.cpp)):**
+  - Press **`P`** on `CQ1` or `CQ2` in the Voice Keyer overlay to listen to the DSP-processed recording through the Cardputer speaker / 3.5mm jack with **zero RF TX** before transmitting on air (`SPACE`/`ESC` aborts immediately).
+- **One-Click SD Config Restore (`Menu → STA → SD Restore`) ([src/storage.h](src/storage.h), [src/storage.cpp](src/storage.cpp), [src/main.cpp](src/main.cpp)):**
+  - Expanded `/Mini-QMX-ADV/config_backup.txt` to back up all station, DSP, UI, POTA/SOTA, FT8, WSPR, and `M1–M8` memory settings.
+  - Added **`SD Restore (Backup)`** in `Menu → STA` to restore settings cleanly from SD into NVS and apply them immediately on any fresh or reset Cardputer-Adv.
+- **POTA / SOTA ADIF Tagging (`Menu → STA → Act Mode` & `My Ref`) ([src/app_state.h](src/app_state.h), [src/storage.cpp](src/storage.cpp), [src/ui_display.cpp](src/ui_display.cpp), [src/main.cpp](src/main.cpp)):**
+  - Configure `Act Mode: OFF / POTA / SOTA` and `My Ref:` (e.g. `TR-0042`, `TA/MR-001`); when active, every logged QSO across FT8, FT4, CW, and SSB automatically includes `<MY_SIG:4>POTA/SOTA` and `<MY_SIG_INFO:N>...` for direct upload without manual editing.
+- **FT8 / FT4 `Hold TX Freq` & Configurable `Auto-Retry` Limit (`Menu → FTx`) ([src/ft8_engine.cpp](src/ft8_engine.cpp), [src/ui_display.cpp](src/ui_display.cpp), [src/main.cpp](src/main.cpp)):**
+  - **`Hold TX` (`ON (Split)` default / `OFF (Follow RX)`):** Keeps your TX tone locked on your clear frequency when replying (`ON`), or automatically follows the selected station's RX frequency (`OFF`).
+  - **`Auto-Retry` (`3 / 5 / 8 / OFF`, default `5` cycles):** Automatically stops TX and notifies `"TX Auto-Stopped (No Reply)"` when no response is received after the chosen number of cycles.
+
+---
+
 ## [v1.5.0.3] - 2026-12-31
 > **On-Air Hardware Verification (`31.12.2026`):** Field-tested on real **QMX+ & Cardputer-Adv** hardware across **FT8/FT4 decode**, **`/Mini-QMX-ADV/` SD ADIF logging**, **SSB Voice Keyer / 5s Mic DSP Test**, **VOX-Hangover Noise Gate**, **Cap LoRa+GPS**, and **Memory Channels** — verified stable and promoted (along with `v1.5.0`–`v1.5.0.2`) to recommended **`Tested / Stable`** release.
 

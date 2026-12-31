@@ -206,6 +206,8 @@ enum class ReqOp : uint8_t {
     VK_REC_CQ2,
     VK_PLAY_CQ1,
     VK_PLAY_CQ2,
+    VK_PREV_CQ1,
+    VK_PREV_CQ2,
     VK_MIC_TEST
 };
 
@@ -336,8 +338,8 @@ static bool run_vk_record_to_sd(SsbSpeechDsp& dsp, const char* path, uint8_t vk_
     return completed_normally;
 }
 
-// Local speaker playback of 3s Mic DSP Test (NO RF TX!)
-static void run_vk_play_speaker(const char* path) {
+// Local speaker playback of 5s Mic DSP Test or CQ1/CQ2 Preview (NO RF TX!)
+static void run_vk_play_speaker(const char* path, uint8_t vk_state, const char* toast_msg) {
     File f = SD.open(path, FILE_READ);
     if (!f) {
         g_app.ssb_vk_state  = 0;
@@ -346,11 +348,13 @@ static void run_vk_play_speaker(const char* path) {
         return;
     }
 
-    g_app.ssb_vk_state    = 6; // MicTest Playback
+    g_app.ssb_tx_active   = true; // Pause RX monitor & waterfall while speaker plays PCM
+    g_app.ssb_vk_state    = vk_state;
     g_app.ssb_vk_start_ms = millis();
     g_app.ui_dirty        = true;
+    audio_dsp_stop_rx_monitor();
     M5Cardputer.Speaker.setVolume(g_app.cfg.spk_volume > 0 ? g_app.cfg.spk_volume : 180);
-    app_set_toast("Playing Back Mic DSP Test...", 4500);
+    app_set_toast(toast_msg, 3500);
 
     int bidx = 0;
     while (!s_stop_req && f.available() >= (int)(kMicChunk * sizeof(int16_t))) {
@@ -484,12 +488,19 @@ static void ssb_tx_task(void* arg) {
                                           (uint32_t)SSB_MICTEST_SEC * 1000UL,
                                           "MIC TEST: Speak (5s)...");
             if (ok && !s_stop_req) {
-                run_vk_play_speaker(APP_SD_MICTEST_PATH);
+                run_vk_play_speaker(APP_SD_MICTEST_PATH, 6, "Playing Back Mic DSP Test...");
             } else {
                 g_app.ssb_vk_state  = 0;
                 g_app.ssb_tx_active = false;
                 g_app.ui_dirty      = true;
             }
+            continue;
+        }
+
+        if (op == ReqOp::VK_PREV_CQ1 || op == ReqOp::VK_PREV_CQ2) {
+            uint8_t slot = (op == ReqOp::VK_PREV_CQ2) ? 1 : 0;
+            run_vk_play_speaker(vk_slot_path(slot), slot == 1 ? 8 : 7,
+                                slot == 1 ? "Preview CQ2 (Spk, No RF)" : "Preview CQ1 (Spk, No RF)");
             continue;
         }
 
@@ -719,6 +730,17 @@ bool ssb_vk_start_play(uint8_t slot) {
     }
     s_stop_req = false;
     s_req_op   = (slot == 1) ? ReqOp::VK_PLAY_CQ2 : ReqOp::VK_PLAY_CQ1;
+    return true;
+}
+
+bool ssb_vk_start_preview(uint8_t slot) {
+    if (g_app.ssb_tx_active || s_req_op != ReqOp::NONE) return false;
+    if (!g_app.sd_mounted || !SD.exists(vk_slot_path(slot))) {
+        app_set_toast(slot == 1 ? "CQ2 Empty! Press R to Rec" : "CQ1 Empty! Press R to Rec", 2200);
+        return false;
+    }
+    s_stop_req = false;
+    s_req_op   = (slot == 1) ? ReqOp::VK_PREV_CQ2 : ReqOp::VK_PREV_CQ1;
     return true;
 }
 

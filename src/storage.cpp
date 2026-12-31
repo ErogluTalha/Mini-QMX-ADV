@@ -184,9 +184,13 @@ void storage_load_config(StationConfig* cfg) {
     cfg->auto_dim_sec    = 0;
     cfg->ft8_auto_seq    = true;
     cfg->ft8_tx_even     = true;
+    cfg->ft8_hold_tx     = true; // Default split-safe: keep TX freq locked on reply
+    cfg->ft8_retry_max   = 5;    // Auto-stop TX after 5 cycles without reply (3/5/8/0=OFF)
     cfg->rx_audio_mon    = true;
     cfg->alert_beep      = true;
     cfg->gps_source      = 0; // 0=QMX+ GPS, 1=Cap GPS, 2=Auto
+    cfg->sig_mode        = 0; // 0=OFF, 1=POTA, 2=SOTA
+    cfg->sig_ref[0]      = '\0';
     memset(cfg->mem, 0, sizeof(cfg->mem));
 
     if (!s_prefs.begin(kNvsNamespace, true)) return;
@@ -276,12 +280,23 @@ void storage_load_config(StationConfig* cfg) {
         cfg->auto_dim_sec = 0;
     }
 
-    cfg->ft8_auto_seq = s_prefs.getBool("autoseq", true);
-    cfg->ft8_tx_even  = s_prefs.getBool("even", true);
-    cfg->rx_audio_mon = s_prefs.getBool("rxaud", true);
-    cfg->alert_beep   = s_prefs.getBool("abeep", true);
-    cfg->gps_source   = s_prefs.getUChar("gpssrc", 0);
+    cfg->ft8_auto_seq  = s_prefs.getBool("autoseq", true);
+    cfg->ft8_tx_even   = s_prefs.getBool("even", true);
+    cfg->ft8_hold_tx   = s_prefs.getBool("holdtx", true);
+    cfg->ft8_retry_max = s_prefs.getUChar("ftxret", 5);
+    if (cfg->ft8_retry_max != 0 && cfg->ft8_retry_max != 3 &&
+        cfg->ft8_retry_max != 5 && cfg->ft8_retry_max != 8) {
+        cfg->ft8_retry_max = 5;
+    }
+    cfg->rx_audio_mon  = s_prefs.getBool("rxaud", true);
+    cfg->alert_beep    = s_prefs.getBool("abeep", true);
+    cfg->gps_source    = s_prefs.getUChar("gpssrc", 0);
     if (cfg->gps_source > 2) cfg->gps_source = 0;
+    cfg->sig_mode      = s_prefs.getUChar("sigmod", 0);
+    if (cfg->sig_mode > 2) cfg->sig_mode = 0;
+    String sref = s_prefs.getString("sigref", "");
+    strncpy(cfg->sig_ref, sref.c_str(), sizeof(cfg->sig_ref) - 1);
+    cfg->sig_ref[sizeof(cfg->sig_ref) - 1] = '\0';
 
     if (s_prefs.getBytesLength("memch") == sizeof(cfg->mem)) {
         s_prefs.getBytes("memch", cfg->mem, sizeof(cfg->mem));
@@ -302,12 +317,28 @@ static void write_sd_config_backup(const StationConfig* cfg) {
     File f = SD.open(APP_SD_CFG_BACKUP, FILE_WRITE);
     if (!f) return;
     f.printf("# Mini-QMX-ADV v%s Settings Backup\n", APP_VERSION);
-    f.printf("callsign=%s\ngrid=%s\nband_idx=%u\nmode=%u\n",
-             cfg->callsign, cfg->grid, (unsigned)cfg->band_idx, (unsigned)cfg->mode);
-    f.printf("cw_wpm=%u\ncw_pitch=%u\nssb_mic_gain=%u\nssb_tx_comp=%u\nssb_tx_eq=%u\nssb_tx_gate=%u\n",
-             (unsigned)cfg->cw_wpm, (unsigned)cfg->cw_pitch_hz, (unsigned)cfg->ssb_mic_gain,
-             (unsigned)cfg->ssb_tx_comp, (unsigned)cfg->ssb_tx_eq, cfg->ssb_tx_gate ? 1U : 0U);
-    f.printf("gps_source=%u\nswr_limit=%u\n", (unsigned)cfg->gps_source, (unsigned)cfg->swr_limit_x100);
+    f.printf("callsign=%s\ngrid=%s\nqso_date=%s\nband_idx=%u\nmode=%u\n",
+             cfg->callsign, cfg->grid, cfg->qso_date, (unsigned)cfg->band_idx, (unsigned)cfg->mode);
+    f.printf("ft8_tx_hz=%u\nft8_auto_seq=%u\nft8_tx_even=%u\nft8_hold_tx=%u\nft8_retry_max=%u\nft8_filter=%u\ncq_modifier=%u\n",
+             (unsigned)cfg->ft8_tx_hz, cfg->ft8_auto_seq ? 1U : 0U, cfg->ft8_tx_even ? 1U : 0U,
+             cfg->ft8_hold_tx ? 1U : 0U, (unsigned)cfg->ft8_retry_max,
+             (unsigned)cfg->ft8_filter, (unsigned)cfg->cq_modifier);
+    f.printf("cw_wpm=%u\ncw_pitch=%u\ncw_squelch=%u\ncw_view=%u\n",
+             (unsigned)cfg->cw_wpm, (unsigned)cfg->cw_pitch_hz,
+             (unsigned)cfg->cw_squelch, (unsigned)cfg->cw_view);
+    f.printf("ssb_step_idx=%u\nssb_lpf_mode=%u\nssb_mic_gain=%u\nssb_tx_comp=%u\nssb_tx_eq=%u\nssb_tx_gate=%u\n",
+             (unsigned)cfg->ssb_step_idx, (unsigned)cfg->ssb_lpf_mode,
+             (unsigned)cfg->ssb_mic_gain, (unsigned)cfg->ssb_tx_comp,
+             (unsigned)cfg->ssb_tx_eq, cfg->ssb_tx_gate ? 1U : 0U);
+    f.printf("wf_gain=%u\nwf_palette=%u\nwf_contrast=%u\nspk_volume=%u\ndisp_brightness=%u\nauto_dim_sec=%u\nrx_audio_mon=%u\nalert_beep=%u\n",
+             (unsigned)cfg->wf_gain, (unsigned)cfg->wf_palette, (unsigned)cfg->wf_contrast,
+             (unsigned)cfg->spk_volume, (unsigned)cfg->disp_brightness, (unsigned)cfg->auto_dim_sec,
+             cfg->rx_audio_mon ? 1U : 0U, cfg->alert_beep ? 1U : 0U);
+    f.printf("wspr_power_dbm=%u\nwspr_tx_hz=%u\nwspr_hop_mode=%u\n",
+             (unsigned)cfg->wspr_power_dbm, (unsigned)cfg->wspr_tx_hz, (unsigned)cfg->wspr_hop_mode);
+    f.printf("gps_source=%u\nswr_limit=%u\nsig_mode=%u\nsig_ref=%s\n",
+             (unsigned)cfg->gps_source, (unsigned)cfg->swr_limit_x100,
+             (unsigned)cfg->sig_mode, cfg->sig_ref);
     for (int i = 0; i < NUM_MEM_CHANNELS; ++i) {
         if (cfg->mem[i].valid) {
             f.printf("mem%d=%lu,%u,%u\n", i + 1, (unsigned long)cfg->mem[i].freq_hz,
@@ -315,6 +346,128 @@ static void write_sd_config_backup(const StationConfig* cfg) {
         }
     }
     f.close();
+}
+
+bool storage_restore_config_from_sd(StationConfig* cfg) {
+    if (!cfg || !g_app.sd_mounted || !SD.exists(APP_SD_CFG_BACKUP)) return false;
+    File f = SD.open(APP_SD_CFG_BACKUP, FILE_READ);
+    if (!f) return false;
+
+    int applied = 0;
+    char line[96];
+    while (f.available()) {
+        size_t n = f.readBytesUntil('\n', line, sizeof(line) - 1);
+        line[n] = '\0';
+        while (n > 0 && (line[n - 1] == '\r' || line[n - 1] == '\n' || line[n - 1] == ' ')) line[--n] = '\0';
+        if (n == 0 || line[0] == '#') continue;
+
+        char* eq = strchr(line, '=');
+        if (!eq) continue;
+        *eq = '\0';
+        const char* key = line;
+        const char* val = eq + 1;
+
+        if (strcmp(key, "callsign") == 0 && strlen(val) >= 3) {
+            strncpy(cfg->callsign, val, sizeof(cfg->callsign) - 1);
+            cfg->callsign[sizeof(cfg->callsign) - 1] = '\0';
+            applied++;
+        } else if (strcmp(key, "grid") == 0 && strlen(val) >= 4) {
+            strncpy(cfg->grid, val, sizeof(cfg->grid) - 1);
+            cfg->grid[sizeof(cfg->grid) - 1] = '\0';
+            applied++;
+        } else if (strcmp(key, "qso_date") == 0 && strlen(val) == 8) {
+            strncpy(cfg->qso_date, val, sizeof(cfg->qso_date) - 1);
+            cfg->qso_date[sizeof(cfg->qso_date) - 1] = '\0';
+            applied++;
+        } else if (strcmp(key, "band_idx") == 0) {
+            int v = atoi(val); if (v >= 0 && v < (int)kNumBands) { cfg->band_idx = (uint8_t)v; applied++; }
+        } else if (strcmp(key, "mode") == 0) {
+            int v = atoi(val); if (v >= 0 && v <= (int)OpMode::SSB) { cfg->mode = (OpMode)v; applied++; }
+        } else if (strcmp(key, "ft8_tx_hz") == 0) {
+            int v = atoi(val); if (v >= 250 && v <= 2750) { cfg->ft8_tx_hz = (uint16_t)v; applied++; }
+        } else if (strcmp(key, "ft8_auto_seq") == 0) {
+            cfg->ft8_auto_seq = (atoi(val) != 0); applied++;
+        } else if (strcmp(key, "ft8_tx_even") == 0) {
+            cfg->ft8_tx_even = (atoi(val) != 0); applied++;
+        } else if (strcmp(key, "ft8_hold_tx") == 0) {
+            cfg->ft8_hold_tx = (atoi(val) != 0); applied++;
+        } else if (strcmp(key, "ft8_retry_max") == 0) {
+            int v = atoi(val); if (v == 0 || v == 3 || v == 5 || v == 8) { cfg->ft8_retry_max = (uint8_t)v; applied++; }
+        } else if (strcmp(key, "ft8_filter") == 0) {
+            int v = atoi(val); if (v >= 0 && v <= 2) { cfg->ft8_filter = (uint8_t)v; applied++; }
+        } else if (strcmp(key, "cq_modifier") == 0) {
+            int v = atoi(val); if (v >= 0 && v <= 3) { cfg->cq_modifier = (uint8_t)v; applied++; }
+        } else if (strcmp(key, "cw_wpm") == 0) {
+            int v = atoi(val); if (v >= CW_MIN_WPM && v <= CW_MAX_WPM) { cfg->cw_wpm = (uint8_t)v; applied++; }
+        } else if (strcmp(key, "cw_pitch") == 0) {
+            int v = atoi(val); if (v >= CW_MIN_PITCH_HZ && v <= CW_MAX_PITCH_HZ) { cfg->cw_pitch_hz = (uint16_t)v; applied++; }
+        } else if (strcmp(key, "cw_squelch") == 0) {
+            int v = atoi(val); if (v >= 0 && v <= 2) { cfg->cw_squelch = (uint8_t)v; applied++; }
+        } else if (strcmp(key, "cw_view") == 0) {
+            int v = atoi(val); if (v >= 0 && v <= 4) { cfg->cw_view = (uint8_t)v; applied++; }
+        } else if (strcmp(key, "ssb_step_idx") == 0) {
+            int v = atoi(val); if (v >= 0 && v <= 4) { cfg->ssb_step_idx = (uint8_t)v; applied++; }
+        } else if (strcmp(key, "ssb_lpf_mode") == 0) {
+            int v = atoi(val); if (v >= 0 && v <= 2) { cfg->ssb_lpf_mode = (uint8_t)v; applied++; }
+        } else if (strcmp(key, "ssb_mic_gain") == 0) {
+            int v = atoi(val); if (v >= SSB_MIC_GAIN_MIN && v <= SSB_MIC_GAIN_MAX) { cfg->ssb_mic_gain = (uint8_t)v; applied++; }
+        } else if (strcmp(key, "ssb_tx_comp") == 0) {
+            int v = atoi(val); if (v >= 0 && v <= 2) { cfg->ssb_tx_comp = (uint8_t)v; applied++; }
+        } else if (strcmp(key, "ssb_tx_eq") == 0) {
+            cfg->ssb_tx_eq = (atoi(val) != 0) ? 1 : 0; applied++;
+        } else if (strcmp(key, "ssb_tx_gate") == 0) {
+            cfg->ssb_tx_gate = (atoi(val) != 0); applied++;
+        } else if (strcmp(key, "wf_gain") == 0) {
+            int v = atoi(val); if (v >= 0 && v <= 60) { cfg->wf_gain = (uint8_t)v; applied++; }
+        } else if (strcmp(key, "wf_palette") == 0) {
+            int v = atoi(val); if (v >= 0 && v <= 3) { cfg->wf_palette = (uint8_t)v; applied++; }
+        } else if (strcmp(key, "wf_contrast") == 0) {
+            int v = atoi(val); if (v >= 0 && v <= 2) { cfg->wf_contrast = (uint8_t)v; applied++; }
+        } else if (strcmp(key, "spk_volume") == 0) {
+            int v = atoi(val); if (v >= 0 && v <= 255) { cfg->spk_volume = (uint8_t)v; applied++; }
+        } else if (strcmp(key, "disp_brightness") == 0) {
+            int v = atoi(val); if (v >= 25 && v <= 100) { cfg->disp_brightness = (uint8_t)v; applied++; }
+        } else if (strcmp(key, "auto_dim_sec") == 0) {
+            int v = atoi(val); if (v == 0 || v == 30 || v == 60 || v == 120) { cfg->auto_dim_sec = (uint8_t)v; applied++; }
+        } else if (strcmp(key, "rx_audio_mon") == 0) {
+            cfg->rx_audio_mon = (atoi(val) != 0); applied++;
+        } else if (strcmp(key, "alert_beep") == 0) {
+            cfg->alert_beep = (atoi(val) != 0); applied++;
+        } else if (strcmp(key, "wspr_power_dbm") == 0) {
+            int v = atoi(val); if (v >= 0 && v <= 60) { cfg->wspr_power_dbm = (uint8_t)v; applied++; }
+        } else if (strcmp(key, "wspr_tx_hz") == 0) {
+            int v = atoi(val); if (v >= 1400 && v <= 1600) { cfg->wspr_tx_hz = (uint16_t)v; applied++; }
+        } else if (strcmp(key, "wspr_hop_mode") == 0) {
+            int v = atoi(val); if (v >= 0 && v <= 3) { cfg->wspr_hop_mode = (uint8_t)v; applied++; }
+        } else if (strcmp(key, "gps_source") == 0) {
+            int v = atoi(val); if (v >= 0 && v <= 2) { cfg->gps_source = (uint8_t)v; applied++; }
+        } else if (strcmp(key, "swr_limit") == 0) {
+            int v = atoi(val); if (v == 0 || (v >= 150 && v <= 500)) { cfg->swr_limit_x100 = (uint16_t)v; applied++; }
+        } else if (strcmp(key, "sig_mode") == 0) {
+            int v = atoi(val); if (v >= 0 && v <= 2) { cfg->sig_mode = (uint8_t)v; applied++; }
+        } else if (strcmp(key, "sig_ref") == 0) {
+            strncpy(cfg->sig_ref, val, sizeof(cfg->sig_ref) - 1);
+            cfg->sig_ref[sizeof(cfg->sig_ref) - 1] = '\0';
+            applied++;
+        } else if (strncmp(key, "mem", 3) == 0 && key[3] >= '1' && key[3] <= '8' && key[4] == '\0') {
+            int idx = key[3] - '1';
+            unsigned long fhz = 0;
+            unsigned m = 0, usb = 1;
+            if (sscanf(val, "%lu,%u,%u", &fhz, &m, &usb) == 3 &&
+                fhz >= 1800000UL && fhz <= 54000000UL && m <= (unsigned)OpMode::SSB) {
+                cfg->mem[idx].freq_hz = (uint32_t)fhz;
+                cfg->mem[idx].mode    = (uint8_t)m;
+                cfg->mem[idx].ssb_usb = (uint8_t)(usb ? 1 : 0);
+                cfg->mem[idx].valid   = 1;
+                applied++;
+            }
+        }
+    }
+    f.close();
+
+    if (applied == 0) return false;
+    storage_save_config(cfg);
+    return true;
 }
 
 void storage_save_config(const StationConfig* cfg) {
@@ -350,9 +503,13 @@ void storage_save_config(const StationConfig* cfg) {
     s_prefs.putUChar("adim", cfg->auto_dim_sec);
     s_prefs.putBool("autoseq", cfg->ft8_auto_seq);
     s_prefs.putBool("even", cfg->ft8_tx_even);
+    s_prefs.putBool("holdtx", cfg->ft8_hold_tx);
+    s_prefs.putUChar("ftxret", cfg->ft8_retry_max);
     s_prefs.putBool("rxaud", cfg->rx_audio_mon);
     s_prefs.putBool("abeep", cfg->alert_beep);
     s_prefs.putUChar("gpssrc", cfg->gps_source);
+    s_prefs.putUChar("sigmod", cfg->sig_mode);
+    s_prefs.putString("sigref", cfg->sig_ref);
     s_prefs.putBytes("memch", cfg->mem, sizeof(cfg->mem));
     s_prefs.end();
     write_sd_config_backup(cfg);
@@ -448,11 +605,18 @@ static bool write_adif_record_to_sd(const char* dx_call, const char* dx_grid,
         snprintf(date_field, sizeof(date_field), "<QSO_DATE:8>%s ", qso_date);
     }
 
-    char line[288];
+    char sig_field[52] = {};
+    if ((g_app.cfg.sig_mode == 1 || g_app.cfg.sig_mode == 2) && g_app.cfg.sig_ref[0] != '\0') {
+        const char* sig_name = (g_app.cfg.sig_mode == 1) ? "POTA" : "SOTA";
+        snprintf(sig_field, sizeof(sig_field), "<MY_SIG:4>%s <MY_SIG_INFO:%u>%s ",
+                 sig_name, (unsigned)strlen(g_app.cfg.sig_ref), g_app.cfg.sig_ref);
+    }
+
+    char line[352];
     snprintf(line, sizeof(line),
              "<CALL:%u>%s <GRIDSQUARE:%u>%s <FREQ:%u>%s <MODE:%u>%s "
              "<RST_SENT:%u>%s <RST_RCVD:%u>%s %s<TIME_ON:6>%s "
-             "<STATION_CALLSIGN:%u>%s <MY_GRIDSQUARE:%u>%s <EOR>",
+             "<STATION_CALLSIGN:%u>%s <MY_GRIDSQUARE:%u>%s %s<EOR>",
              (unsigned)strlen(dx_call), dx_call,
              (unsigned)strlen(grid_s), grid_s,
              (unsigned)strlen(freq_mhz), freq_mhz,
@@ -462,7 +626,8 @@ static bool write_adif_record_to_sd(const char* dx_call, const char* dx_grid,
              date_field,
              t_on,
              (unsigned)strlen(g_app.cfg.callsign), g_app.cfg.callsign,
-             (unsigned)strlen(g_app.cfg.grid), g_app.cfg.grid);
+             (unsigned)strlen(g_app.cfg.grid), g_app.cfg.grid,
+             sig_field);
 
     f.println(line);
     f.close();

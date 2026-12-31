@@ -10,6 +10,21 @@ Her sürümün derlenmiş M5Launcher `.bin` dosyası ve `SHA256` bilgisi `releas
 
 ---
 
+## [v1.5.1] - 2026-12-31
+### Eklendi (Voice Keyer Ön Dinleme, SD Ayar Geri Yükleme, POTA/SOTA ADIF & FT8 Hold TX / Auto-Retry)
+- **Voice Keyer Ön Dinleme (`K` Ekranında `P` Tuşu) ([src/ssb_tx_engine.h](src/ssb_tx_engine.h), [src/ssb_tx_engine.cpp](src/ssb_tx_engine.cpp), [src/ui_display.cpp](src/ui_display.cpp), [src/main.cpp](src/main.cpp)):**
+  - Voice Keyer penceresinde `CQ1` veya `CQ2` seçiliyken **`P`** tuşuna basarak DSP'den geçmiş kaydı havaya basmadan (**sıfır RF TX**) doğrudan Cardputer hoparlörü / 3.5mm'den ön dinleyebilirsin (`SPACE`/`ESC` anında keser).
+- **Tek Tuşla SD'den Ayar Geri Yükleme (`Menü → STA → SD Restore`) ([src/storage.h](src/storage.h), [src/storage.cpp](src/storage.cpp), [src/main.cpp](src/main.cpp)):**
+  - `/Mini-QMX-ADV/config_backup.txt` tüm istasyon, DSP, UI, POTA/SOTA, FT8, WSPR ve `M1–M8` bellek ayarlarını kapsayacak şekilde genişletildi.
+  - `Menü → STA` içindeki **`SD Restore (Backup)`** ile sıfırlanan veya yeni bir Cardputer-Adv'a tüm ayarlar tek tuşla geri yüklenip NVS'e kaydedilir ve anında uygulanır.
+- **POTA / SOTA ADIF Desteği (`Menü → STA → Act Mode` & `My Ref`) ([src/app_state.h](src/app_state.h), [src/storage.cpp](src/storage.cpp), [src/ui_display.cpp](src/ui_display.cpp), [src/main.cpp](src/main.cpp)):**
+  - `Act Mode: OFF / POTA / SOTA` ve `My Ref:` (örn. `TR-0042`, `TA/MR-001`) ayarlanabilir; aktifken FT8, FT4, CW ve SSB modlarında kaydedilen tüm QSO'lara `<MY_SIG:4>POTA/SOTA` ve `<MY_SIG_INFO:N>...` alanları otomatik eklenir.
+- **FT8 / FT4 `Hold TX Freq` & Ayarlanabilir `Auto-Retry` Limiti (`Menü → FTx`) ([src/ft8_engine.cpp](src/ft8_engine.cpp), [src/ui_display.cpp](src/ui_display.cpp), [src/main.cpp](src/main.cpp)):**
+  - **`Hold TX` (`ON (Split)` varsayılan / `OFF (Follow RX)`):** Cevap verirken TX tonunu seçtiğin temiz frekansta kilitli tutar (`ON`) veya otomatik olarak istasyonun RX frekansına geçirir (`OFF`).
+  - **`Auto-Retry` (`3 / 5 / 8 / OFF`, varsayılan `5` döngü):** Belirlenen döngü boyunca cevap gelmezse TX'i otomatik durdurup `"TX Auto-Stopped (No Reply)"` uyarısı verir.
+
+---
+
 ## [v1.5.0.3] - 2026-12-31
 > **Saha & Donanım Doğrulaması (`31.12.2026`):** Gerçek **QMX+ & Cardputer-Adv** üzerinde **FT8/FT4 çözümleme**, **`/Mini-QMX-ADV/` SD ADIF loglama**, **SSB Voice Keyer / 5 sn Mic DSP Testi**, **VOX-Hangover Noise Gate**, **Cap LoRa+GPS** ve **Bellek Kanalları** sahada canlı test edilmiş ve (`v1.5.0`–`v1.5.0.2` ile birlikte) önerilen **`Tested / Stable`** sürüm olarak doğrulanmıştır.
 

@@ -32,6 +32,7 @@ void storage_save_config(const StationConfig* cfg);
 void storage_request_save_config();
 void storage_poll_save(const StationConfig* cfg);
 void storage_flush_save(const StationConfig* cfg);
+bool storage_restore_config_from_sd(StationConfig* cfg);
 
 // Append completed QSO (FT8/FT4/CW) to /qmx_log.adi on MicroSD card & update B4 cache
 bool storage_log_qso_adif(const char* dx_call, const char* dx_grid,

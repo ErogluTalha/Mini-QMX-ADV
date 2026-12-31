@@ -730,6 +730,7 @@ static void run_ftx_tx(bool is_ft4) {
 
     qmx_cat_tone_off_and_rx();
 
+    bool retry_stopped = false;
     app_state_lock();
     g_app.ft8_tx_active = false;
     g_app.ft8_tx_symbol = 0;
@@ -743,12 +744,16 @@ static void run_ftx_tx(bool is_ft4) {
         // missed our RR73 and repeats R-xx, Auto-QSO will automatically re-send RR73!
         g_app.qso_step       = QsoStep::IDLE;
         g_app.ft8_tx_enabled = false;
-    } else if (g_app.ft8_tx_cycles >= 6) {
+    } else if (g_app.cfg.ft8_retry_max > 0 && g_app.ft8_tx_cycles >= g_app.cfg.ft8_retry_max) {
         g_app.ft8_tx_enabled = false;
         g_app.qso_step       = QsoStep::IDLE;
+        retry_stopped        = true;
     }
     g_app.ui_dirty = true;
     app_state_unlock();
+    if (retry_stopped) {
+        app_set_toast("TX Auto-Stopped (No Reply)", 2200);
+    }
 }
 
 // Background FT8/FT4 DSP + Slot Scheduler Task (Core 0)
@@ -1103,6 +1108,12 @@ void ft8_engine_reply_selected() {
     g_app.dx_snr_rx = sel.snr;
     if (is_rpt) g_app.dx_snr_tx = rpt_val;
     g_app.cfg.ft8_tx_even = (sel.slot_parity == 1);
+    if (!g_app.cfg.ft8_hold_tx) {
+        uint16_t hz = sel.freq_hz;
+        if (hz < 250)  hz = 250;
+        if (hz > 2750) hz = 2750;
+        g_app.cfg.ft8_tx_hz = hz;
+    }
     g_app.qso_step        = step;
     g_app.ft8_tx_cycles   = 0;
     g_app.swr_tripped     = false;

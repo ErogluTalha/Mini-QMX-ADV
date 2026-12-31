@@ -219,6 +219,14 @@ static void commit_edit_overlay() {
         } else {
             app_set_toast("Invalid HHMMSS!", 2000);
         }
+    } else if (ov == UiOverlay::EDIT_SIG_REF) {
+        for (size_t i = 0; buf[i]; ++i) buf[i] = (char)toupper((unsigned char)buf[i]);
+        app_state_lock();
+        strncpy(g_app.cfg.sig_ref, buf, sizeof(g_app.cfg.sig_ref) - 1);
+        g_app.cfg.sig_ref[sizeof(g_app.cfg.sig_ref) - 1] = '\0';
+        app_state_unlock();
+        storage_save_config(&g_app.cfg);
+        app_set_toast(g_app.cfg.sig_ref[0] ? "Act Ref Saved!" : "Act Ref Cleared", 1800);
     } else if (ov == UiOverlay::EDIT_DATE || ov == UiOverlay::PROMPT_QSO_DATE) {
         if (strlen(buf) == 8 && time_sync_set_date_str(buf, false)) {
             storage_save_config(&g_app.cfg);
@@ -343,7 +351,7 @@ static void handle_menu_select() {
                 break;
         }
     } else if (tab == 1) {
-        // FTx: CQ Type, FTx Slot, Auto QSO, RX Filter, Auto-DT, WSPR Hop
+        // FTx: CQ Type, FTx Slot, Hold TX, Auto-Retry, Auto QSO, RX Filter, Auto-DT, WSPR Hop
         switch (cur) {
             case 0:
                 ft8_engine_cycle_cq_modifier();
@@ -354,18 +362,34 @@ static void handle_menu_select() {
                 app_set_toast(g_app.cfg.ft8_tx_even ? "Slot: EVEN" : "Slot: ODD", 1600);
                 break;
             case 2:
+                g_app.cfg.ft8_hold_tx = !g_app.cfg.ft8_hold_tx;
+                storage_save_config(&g_app.cfg);
+                app_set_toast(g_app.cfg.ft8_hold_tx ? "Hold TX: ON (Split)" : "Hold TX: OFF (Follow RX)", 1800);
+                break;
+            case 3: {
+                uint8_t r = g_app.cfg.ft8_retry_max;
+                uint8_t nr = (r == 3) ? 5 : (r == 5) ? 8 : (r == 8) ? 0 : 3;
+                g_app.cfg.ft8_retry_max = nr;
+                storage_save_config(&g_app.cfg);
+                char rt[28];
+                if (nr > 0) snprintf(rt, sizeof(rt), "Auto-Retry: %u Cycles", (unsigned)nr);
+                else        snprintf(rt, sizeof(rt), "Auto-Retry: OFF (Inf)");
+                app_set_toast(rt, 1800);
+                break;
+            }
+            case 4:
                 g_app.cfg.ft8_auto_seq = !g_app.cfg.ft8_auto_seq;
                 storage_save_config(&g_app.cfg);
                 app_set_toast(g_app.cfg.ft8_auto_seq ? "Auto-QSO: ON" : "Auto-QSO: OFF", 1600);
                 break;
-            case 3:
+            case 5:
                 cycle_ft8_filter();
                 break;
-            case 4:
+            case 6:
                 g_app.overlay = UiOverlay::NONE;
                 ft8_engine_apply_auto_dt();
                 break;
-            case 5:
+            case 7:
                 wspr_engine_cycle_hop();
                 storage_save_config(&g_app.cfg);
                 break;
@@ -491,11 +515,19 @@ static void handle_menu_select() {
                 break;
         }
     } else {
-        // STA: Callsign, Grid, GPS Source, Sync GPS, Set UTC Time, UTC Date, SWR Guard, View Log, QSO Stats, USB Diag
+        // STA: Callsign, Grid, Act Mode, My Ref, GPS Source, Sync GPS, Set UTC Time, UTC Date, SWR Guard, View Log, QSO Stats, SD Restore, USB Diag
         switch (cur) {
             case 0: open_edit_overlay(UiOverlay::EDIT_CALLSIGN, g_app.cfg.callsign); break;
             case 1: open_edit_overlay(UiOverlay::EDIT_GRID, g_app.cfg.grid); break;
             case 2: {
+                g_app.cfg.sig_mode = (uint8_t)((g_app.cfg.sig_mode + 1U) % 3U);
+                storage_save_config(&g_app.cfg);
+                static const char* kSigToast[3] = { "Act Mode: OFF", "Act Mode: POTA (ADIF)", "Act Mode: SOTA (ADIF)" };
+                app_set_toast(kSigToast[g_app.cfg.sig_mode], 1800);
+                break;
+            }
+            case 3: open_edit_overlay(UiOverlay::EDIT_SIG_REF, g_app.cfg.sig_ref); break;
+            case 4: {
                 g_app.cfg.gps_source = (uint8_t)((g_app.cfg.gps_source + 1U) % 3U);
                 cap_gps_apply_config();
                 storage_save_config(&g_app.cfg);
@@ -504,11 +536,11 @@ static void handle_menu_select() {
                 app_set_toast(gt, 2000);
                 break;
             }
-            case 3:
+            case 5:
                 g_app.overlay = UiOverlay::NONE;
                 sync_gps_now();
                 break;
-            case 4: {
+            case 6: {
                 int hh, mm, ss, ms;
                 time_sync_get_hms(&hh, &mm, &ss, &ms);
                 char tbuf[8];
@@ -516,7 +548,7 @@ static void handle_menu_select() {
                 open_edit_overlay(UiOverlay::EDIT_TIME, tbuf);
                 break;
             }
-            case 5: {
+            case 7: {
                 char dbuf[10] = {};
                 if (!time_sync_format_date(dbuf, sizeof(dbuf))) {
                     strncpy(dbuf, g_app.cfg.qso_date, sizeof(dbuf) - 1);
@@ -524,7 +556,7 @@ static void handle_menu_select() {
                 open_edit_overlay(UiOverlay::EDIT_DATE, dbuf);
                 break;
             }
-            case 6: {
+            case 8: {
                 // Cycle SWR Guard: 2.00 -> 2.50 -> 3.00 -> OFF -> 2.00
                 uint16_t lim = g_app.cfg.swr_limit_x100;
                 uint16_t nxt = (lim == 200) ? 250 : (lim == 250) ? 300 : (lim == 300) ? 0 : 200;
@@ -536,13 +568,29 @@ static void handle_menu_select() {
                 app_set_toast(st, 1800);
                 break;
             }
-            case 7:
+            case 9:
                 open_view_log_overlay();
                 break;
-            case 8:
+            case 10:
                 open_qso_stats_overlay();
                 break;
-            case 9:
+            case 11: {
+                if (storage_restore_config_from_sd(&g_app.cfg)) {
+                    M5Cardputer.Speaker.setVolume(g_app.cfg.spk_volume);
+                    ui_apply_brightness();
+                    cap_gps_apply_config();
+                    cw_engine_set_pitch(g_app.cfg.cw_pitch_hz);
+                    audio_dsp_set_ssb_lpf(g_app.cfg.ssb_lpf_mode);
+                    ft8_engine_build_tx_message();
+                    apply_band_and_mode(true);
+                    g_app.overlay = UiOverlay::NONE;
+                    app_set_toast("SD Backup Restored!", 2200);
+                } else {
+                    app_set_toast("No SD Backup Found!", 2000);
+                }
+                break;
+            }
+            case 12:
                 g_app.overlay = UiOverlay::USB_DIAG;
                 break;
             default:
@@ -686,6 +734,7 @@ static void handle_keyboard() {
             g_app.overlay == UiOverlay::EDIT_GRID ||
             g_app.overlay == UiOverlay::EDIT_TIME ||
             g_app.overlay == UiOverlay::EDIT_DATE ||
+            g_app.overlay == UiOverlay::EDIT_SIG_REF ||
             g_app.overlay == UiOverlay::PROMPT_QSO_DATE) {
             if (st.enter) {
                 commit_edit_overlay();
@@ -710,6 +759,11 @@ static void handle_keyboard() {
                     }
                 } else if (g_app.overlay == UiOverlay::EDIT_GRID) {
                     if (isalnum((unsigned char)c) && g_app.edit_len < 4) {
+                        g_app.edit_buf[g_app.edit_len++] = (char)toupper((unsigned char)c);
+                        g_app.edit_buf[g_app.edit_len]   = '\0';
+                    }
+                } else if (g_app.overlay == UiOverlay::EDIT_SIG_REF) {
+                    if ((isalnum((unsigned char)c) || c == '/' || c == '-') && g_app.edit_len < 15) {
                         g_app.edit_buf[g_app.edit_len++] = (char)toupper((unsigned char)c);
                         g_app.edit_buf[g_app.edit_len]   = '\0';
                     }
@@ -781,6 +835,11 @@ static void handle_keyboard() {
             }
             if (lc == 'r' && (g_app.menu_cursor == 0 || g_app.menu_cursor == 1)) {
                 ssb_vk_start_record((uint8_t)g_app.menu_cursor);
+                g_app.ui_dirty = true;
+                return;
+            }
+            if (lc == 'p' && (g_app.menu_cursor == 0 || g_app.menu_cursor == 1)) {
+                ssb_vk_start_preview((uint8_t)g_app.menu_cursor);
                 g_app.ui_dirty = true;
                 return;
             }

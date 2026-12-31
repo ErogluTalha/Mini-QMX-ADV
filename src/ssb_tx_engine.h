@@ -14,9 +14,10 @@ void  ssb_tx_engine_toggle_tone();
 bool  ssb_tx_engine_is_active();
 bool  ssb_tx_engine_is_tone();
 
-// Voice Keyer (slot 0 = CQ1, slot 1 = CQ2) & 3s Mic DSP Test
+// Voice Keyer (slot 0 = CQ1, slot 1 = CQ2) & 5s Mic DSP Test
 bool  ssb_vk_start_record(uint8_t slot);
 bool  ssb_vk_start_play(uint8_t slot);
+bool  ssb_vk_start_preview(uint8_t slot);
 bool  ssb_vk_start_mic_test();
 void  ssb_vk_stop();
 bool  ssb_vk_delete(uint8_t slot);

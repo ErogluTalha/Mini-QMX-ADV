@@ -31,6 +31,7 @@ enum class UiOverlay : uint8_t {
     EDIT_GRID,      // Edit Maidenhead Grid (4 chars)
     EDIT_TIME,      // Manual UTC HH:MM:SS entry
     EDIT_DATE,      // Manual UTC Date YYYYMMDD entry
+    EDIT_SIG_REF,   // Edit POTA / SOTA reference (e.g. TR-0042, TA/MR-001)
     PROMPT_QSO_DATE,// Post-QSO UTC Date prompt when QMX+ GPS date unavailable
     SELECT_BAND,    // Quick band picker
     CW_MACROS,      // Quick CW macro picker
@@ -117,9 +118,13 @@ struct StationConfig {
     uint8_t  auto_dim_sec;    // Auto-dim idle timeout seconds (0=OFF, 30, 60, 120)
     bool     ft8_auto_seq;    // Auto advance QSO stages
     bool     ft8_tx_even;     // true=Even, false=Odd
+    bool     ft8_hold_tx;     // true=Keep TX freq locked (split), false=Follow RX freq on reply
+    uint8_t  ft8_retry_max;   // Auto-stop TX after N cycles without reply (3, 5, 8, 0=OFF)
     bool     rx_audio_mon;    // Route QMX+ USB RX audio to Cardputer-Adv speaker / 3.5mm jack
     bool     alert_beep;      // Soft speaker chime on Calling-Me / QSO-Done
     uint8_t  gps_source;      // 0=QMX+ GPS, 1=Cap LoRa+GPS, 2=Auto (Cap -> QMX+)
+    uint8_t  sig_mode;        // 0=OFF, 1=POTA, 2=SOTA (writes <MY_SIG> & <MY_SIG_INFO> to ADIF)
+    char     sig_ref[16];     // e.g. "TR-0042" or "TA/MR-001"
     MemChannel mem[NUM_MEM_CHANNELS];
 };
 
@@ -145,7 +150,7 @@ struct AppState {
     volatile bool     ssb_tx_active;    // Active Cardputer Mic -> QMX+ SSB voice TX
     volatile float    ssb_mic_vu;       // Live processed mic level (0.0 .. 1.0)
     uint32_t          ssb_tx_start_ms;  // millis() when SSB TX started (180s watchdog)
-    volatile uint8_t  ssb_vk_state;     // 0=Idle, 1=Rec1, 2=Rec2, 3=Play1, 4=Play2, 5=TestRec, 6=TestPlay
+    volatile uint8_t  ssb_vk_state;     // 0=Idle, 1=Rec1, 2=Rec2, 3=Play1, 4=Play2, 5=TestRec, 6=TestPlay, 7=Prev1, 8=Prev2
     uint32_t          ssb_vk_start_ms;  // millis() when Voice Keyer op started
     volatile uint16_t swr_x100;         // QMX+ TX SWR in hundredths from SW; (121=1.21)
     volatile bool     swr_tripped;      // Set true if SWR guard aborted TX
