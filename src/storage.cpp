@@ -77,7 +77,7 @@ static void load_b4_from_sd() {
     File f = SD.open(kAdifPath, FILE_READ);
     if (!f) return;
 
-    char line[288];
+    char line[384];
     uint32_t total = 0;
     while (f.available()) {
         size_t n = f.readBytesUntil('\n', line, sizeof(line) - 1);
@@ -595,7 +595,25 @@ static bool write_adif_record_to_sd(const char* dx_call, const char* dx_grid,
     char freq_mhz[16];
     snprintf(freq_mhz, sizeof(freq_mhz), "%.6f", (double)freq_hz / 1e6);
 
+    uint8_t bidx = freq_mhz_to_band((double)freq_hz / 1e6);
+    if (bidx >= kNumBands) bidx = (g_app.cfg.band_idx < kNumBands) ? g_app.cfg.band_idx : kDefaultBandIdx;
+    const char* band_s = kBandPresets[bidx].name;
+
     const char* grid_s = dx_grid ? dx_grid : "";
+    char grid_field[28] = {};
+    if (grid_s[0] != '\0') {
+        snprintf(grid_field, sizeof(grid_field), "<GRIDSQUARE:%u>%s ", (unsigned)strlen(grid_s), grid_s);
+    }
+
+    // ADIF 3.1.4 / TQSL (LoTW): FT4 is <MODE:4>MFSK <SUBMODE:3>FT4
+    char mode_field[36];
+    if (mode_str && strcmp(mode_str, "FT4") == 0) {
+        snprintf(mode_field, sizeof(mode_field), "<MODE:4>MFSK <SUBMODE:3>FT4");
+    } else {
+        const char* ms = (mode_str && mode_str[0]) ? mode_str : "FT8";
+        snprintf(mode_field, sizeof(mode_field), "<MODE:%u>%s", (unsigned)strlen(ms), ms);
+    }
+
     const char* rs     = rst_sent ? rst_sent : "599";
     const char* rr     = rst_rcvd ? rst_rcvd : "599";
     const char* t_on   = (time_on && time_on[0]) ? time_on : "000000";
@@ -612,15 +630,16 @@ static bool write_adif_record_to_sd(const char* dx_call, const char* dx_grid,
                  sig_name, (unsigned)strlen(g_app.cfg.sig_ref), g_app.cfg.sig_ref);
     }
 
-    char line[352];
+    char line[384];
     snprintf(line, sizeof(line),
-             "<CALL:%u>%s <GRIDSQUARE:%u>%s <FREQ:%u>%s <MODE:%u>%s "
+             "<CALL:%u>%s %s<BAND:%u>%s <FREQ:%u>%s %s "
              "<RST_SENT:%u>%s <RST_RCVD:%u>%s %s<TIME_ON:6>%s "
              "<STATION_CALLSIGN:%u>%s <MY_GRIDSQUARE:%u>%s %s<EOR>",
              (unsigned)strlen(dx_call), dx_call,
-             (unsigned)strlen(grid_s), grid_s,
+             grid_field,
+             (unsigned)strlen(band_s), band_s,
              (unsigned)strlen(freq_mhz), freq_mhz,
-             (unsigned)strlen(mode_str), mode_str,
+             mode_field,
              (unsigned)strlen(rs), rs,
              (unsigned)strlen(rr), rr,
              date_field,
@@ -740,7 +759,7 @@ int storage_load_recent_qsos(AdifLogEntry* out_entries, int max_entries, uint32_
     AdifLogEntry* ring = (AdifLogEntry*)calloc((size_t)max_entries, sizeof(AdifLogEntry));
     if (!ring) { f.close(); return 0; }
 
-    char line[288];
+    char line[384];
     while (f.available()) {
         size_t n = f.readBytesUntil('\n', line, sizeof(line) - 1);
         line[n] = '\0';
@@ -748,6 +767,13 @@ int storage_load_recent_qsos(AdifLogEntry* out_entries, int max_entries, uint32_
         AdifLogEntry e = {};
         if (!extract_adif_field(line, "CALL", e.call, sizeof(e.call))) continue;
         extract_adif_field(line, "MODE",     e.mode,     sizeof(e.mode));
+        if (strcmp(e.mode, "MFSK") == 0) {
+            char sub[8] = {};
+            if (extract_adif_field(line, "SUBMODE", sub, sizeof(sub)) && sub[0]) {
+                strncpy(e.mode, sub, sizeof(e.mode) - 1);
+                e.mode[sizeof(e.mode) - 1] = '\0';
+            }
+        }
         extract_adif_field(line, "FREQ",     e.freq_mhz, sizeof(e.freq_mhz));
         extract_adif_field(line, "RST_SENT", e.rst_sent, sizeof(e.rst_sent));
         extract_adif_field(line, "RST_RCVD", e.rst_rcvd, sizeof(e.rst_rcvd));
@@ -784,7 +810,7 @@ bool storage_delete_qso_by_newest_idx(int newest_idx, char* deleted_call_out, si
     {
         File f = SD.open(kAdifPath, FILE_READ);
         if (!f) return false;
-        char line[288];
+        char line[384];
         while (f.available()) {
             size_t n = f.readBytesUntil('\n', line, sizeof(line) - 1);
             line[n] = '\0';
@@ -810,7 +836,7 @@ bool storage_delete_qso_by_newest_idx(int newest_idx, char* deleted_call_out, si
         return false;
     }
 
-    char line[288];
+    char line[384];
     uint32_t qso_idx = 0;
     bool deleted = false;
     while (src.available()) {
@@ -863,7 +889,7 @@ bool storage_compute_qso_stats(AdifStats* out) {
     File f = SD.open(kAdifPath, FILE_READ);
     if (!f) return false;
 
-    char line[288];
+    char line[384];
     while (f.available()) {
         size_t n = f.readBytesUntil('\n', line, sizeof(line) - 1);
         line[n] = '\0';
@@ -874,11 +900,14 @@ bool storage_compute_qso_stats(AdifStats* out) {
 
         char mode[10] = {};
         if (extract_adif_field(line, "MODE", mode, sizeof(mode))) {
-            if (strcmp(mode, "FT8") == 0)      out->ft8++;
-            else if (strcmp(mode, "FT4") == 0) out->ft4++;
-            else if (strcmp(mode, "CW") == 0)  out->cw++;
+            char sub[10] = {};
+            if (strcmp(mode, "MFSK") == 0 && extract_adif_field(line, "SUBMODE", sub, sizeof(sub)) && strcmp(sub, "FT4") == 0) {
+                out->ft4++;
+            } else if (strcmp(mode, "FT8") == 0)      out->ft8++;
+            else if (strcmp(mode, "FT4") == 0)        out->ft4++;
+            else if (strcmp(mode, "CW") == 0)         out->cw++;
             else if (strcmp(mode, "SSB") == 0 || strcmp(mode, "USB") == 0 || strcmp(mode, "LSB") == 0) out->ssb++;
-            else                               out->other++;
+            else                                      out->other++;
         } else {
             out->other++;
         }

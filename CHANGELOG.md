@@ -10,6 +10,14 @@ Each release's compiled M5Launcher `.bin`, source snapshot, and `SHA256` checksu
 
 ---
 
+## [v1.5.1.1] - 2026-12-31
+### Fixed (TQSL / LoTW ADIF 3.1.4 `<BAND>` Field & FT4 `<SUBMODE>`)
+- **Added Required `<BAND>` Field to ADIF QSO Records ([src/storage.cpp](src/storage.cpp)):**
+  - Automatically writes standard ADIF 3.1.4 `<BAND:N>` (e.g. `<BAND:3>40m`, `<BAND:3>20m`) derived from QSO frequency so **TQSL (LoTW)**, QRZ, and POTA/SOTA sign and import logs cleanly without `Invalid BAND ()` errors.
+  - Omits empty `<GRIDSQUARE:0>` tags when the DX grid is unknown, and writes ADIF 3.1.4 compliant `<MODE:4>MFSK <SUBMODE:3>FT4` for FT4 QSOs (with backward-compatible Log Viewer & QSO Stats parsing).
+
+---
+
 ## [v1.5.1] - 2026-12-31
 ### Added (Voice Keyer Preview, SD Settings Restore, POTA/SOTA ADIF & FT8 Hold TX / Auto-Retry)
 - **Voice Keyer Local Preview (`P` in `K` Overlay) ([src/ssb_tx_engine.h](src/ssb_tx_engine.h), [src/ssb_tx_engine.cpp](src/ssb_tx_engine.cpp), [src/ui_display.cpp](src/ui_display.cpp), [src/main.cpp](src/main.cpp)):**

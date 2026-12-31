@@ -10,6 +10,14 @@ Her sürümün derlenmiş M5Launcher `.bin` dosyası ve `SHA256` bilgisi `releas
 
 ---
 
+## [v1.5.1.1] - 2026-12-31
+### Düzeltildi (TQSL / LoTW ADIF 3.1.4 `<BAND>` Alanı & FT4 `<SUBMODE>`)
+- **ADIF QSO Kayıtlarına Zorunlu `<BAND>` Alanı Eklendi ([src/storage.cpp](src/storage.cpp)):**
+  - QSO frekansından otomatik türetilen standart ADIF 3.1.4 `<BAND:N>` alanı (örn. `<BAND:3>40m`, `<BAND:3>20m`) eklendi; **TQSL (LoTW)**, QRZ ve POTA/SOTA imzalama/yükleme sırasında `Invalid BAND ()` hatası tamamen giderildi.
+  - DX grid bilinmiyorsa boş `<GRIDSQUARE:0>` etiketi yazılmıyor; FT4 QSO'ları tam ADIF 3.1.4 uyumlu `<MODE:4>MFSK <SUBMODE:3>FT4` formatında kaydediliyor (Log Görüntüleyici ve QSO Stats geriye dönük uyumlu).
+
+---
+
 ## [v1.5.1] - 2026-12-31
 ### Eklendi (Voice Keyer Ön Dinleme, SD Ayar Geri Yükleme, POTA/SOTA ADIF & FT8 Hold TX / Auto-Retry)
 - **Voice Keyer Ön Dinleme (`K` Ekranında `P` Tuşu) ([src/ssb_tx_engine.h](src/ssb_tx_engine.h), [src/ssb_tx_engine.cpp](src/ssb_tx_engine.cpp), [src/ui_display.cpp](src/ui_display.cpp), [src/main.cpp](src/main.cpp)):**
