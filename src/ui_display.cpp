@@ -1686,11 +1686,10 @@ static void draw_overlay_contents(LovyanGFX& d, int ox, int oy, int ow, int oh) 
                  (unsigned long)dg.uac_samplerate, (unsigned)dg.uac_bitres,
                  (unsigned)dg.uac_channels, (unsigned long)dg.uac_pkts_ok,
                  (unsigned long)dg.uac_pkts_err);
-        float pk = g_app.audio_peak;
-        int pk_db = (pk > 1e-6f) ? (int)(20.0f * log10f(pk)) : -120;
-        snprintf(l6, sizeof(l6), "CAT:%lu/%lu Pk:%ddB %uK",
+        snprintf(l6, sizeof(l6), "CAT:%lu/%lu %uK/%uK",
                  (unsigned long)dg.cat_rx_bytes, (unsigned long)dg.cat_tx_bytes,
-                 pk_db, (unsigned)(heap_caps_get_free_size(MALLOC_CAP_8BIT) / 1024));
+                 (unsigned)(heap_caps_get_free_size(MALLOC_CAP_8BIT) / 1024),
+                 (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) / 1024));
 
         d.setTextColor(dg.host_install_err == 0 ? COL_GREEN : COL_RED, 0x0861);
         d.drawString(l1, ox + 6, oy + 18);

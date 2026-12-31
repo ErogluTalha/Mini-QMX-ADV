@@ -10,6 +10,17 @@ Her sürümün derlenmiş M5Launcher `.bin` dosyası ve `SHA256` bilgisi `releas
 
 ---
 
+## [v1.5.0.1] - 2026-12-31
+### Düzeltildi (`WARN: FTx Low RAM!` Açılış Bellek Hatası & Bitişik DRAM Optimizasyonu)
+- **`WARN: FTx Low RAM!` & FT8/FT4 Çözümleme Başlatma Hatası Düzeltildi ([src/main.cpp](src/main.cpp), [lib/ft8_lib/common/monitor.c](lib/ft8_lib/common/monitor.c)):**
+  - `ft8_engine_init()` açılışta `ui_init()` (49 KB ekran sprite'ları) ve `audio_dsp_init()` (18 KB FFT tamponları) öncesine alındı; `monitor_init()` içinde en büyük bitişik blok olan `wf.mag` ilk sırada ayrılarak PSRAM'siz ESP32-S3FN8'de heap parçalanması giderildi.
+  - FT8 `monitor_init()` blok sayısı `93 → 86` olarak sınırlandı (`FT8_DECODE_TRIGGER_S = 13.10 sn` en fazla 82 blok kullanır); çözümleme kalitesinden hiç ödün vermeden **5.8 KB** bitişik DRAM geri kazanıldı.
+- **~10 KB Ek Statik & Heap DRAM Geri Kazanıldı ([src/qmx_usb_host.cpp](src/qmx_usb_host.cpp), [src/ssb_tx_engine.cpp](src/ssb_tx_engine.cpp), [src/ft8_engine.cpp](src/ft8_engine.cpp)):**
+  - `kUacOutRingSize` (`2048 → 1024`, `-4 KB` statik DRAM) ve `kFt8RingSize` (`2048 → 1024`, `-4 KB` heap DRAM) optimize edildi, `s_zeros` Flash `.rodata`'ya taşındı (`-960 B`) ve SD Voice Keyer akışı için ayrı `s_vk_pcm` yerine mevcut `s_mic_buf` / yerinde `s_mic_proc` dönüşümü kullanıldı (`-960 B`).
+  - `USB_DIAG` ekranına ([src/ui_display.cpp](src/ui_display.cpp)) ve açılış ekranına toplam boş RAM yanında en büyük bitişik blok (`FreeK/MaxBlkK`) göstergesi eklendi.
+
+---
+
 ## [v1.5.0] - 2026-12-30
 ### Eklendi (SD `/Mini-QMX-ADV/` Klasörü, SSB Voice Keyer, Cap LoRa+GPS, Bellek Kanalları & SSB QSO Log)
 - **Özel SD Kart Uygulama Klasörü (`/Mini-QMX-ADV/`) ([src/config.h](src/config.h), [src/storage.cpp](src/storage.cpp)):**

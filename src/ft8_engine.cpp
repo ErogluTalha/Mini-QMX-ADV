@@ -23,8 +23,8 @@
 
 namespace {
 
-// 6 kHz lock-free audio ring buffer (2048 floats = 8 KB = 0.34 s headroom)
-constexpr size_t kFt8RingSize = 2048;
+// 6 kHz lock-free audio ring buffer (1024 floats = 4 KB = 171 ms headroom)
+constexpr size_t kFt8RingSize = 1024;
 static float*            s_ring6k     = nullptr;
 static volatile uint32_t s_ring_head  = 0;
 static volatile uint32_t s_ring_tail  = 0;

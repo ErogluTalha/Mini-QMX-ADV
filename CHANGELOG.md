@@ -10,6 +10,17 @@ Each release's compiled M5Launcher `.bin`, source snapshot, and `SHA256` checksu
 
 ---
 
+## [v1.5.0.1] - 2026-12-31
+### Fixed (`WARN: FTx Low RAM!` Boot Allocation & Contiguous DRAM Optimization)
+- **Fixed `WARN: FTx Low RAM!` & FT8/FT4 Decoder Startup Failure ([src/main.cpp](src/main.cpp), [lib/ft8_lib/common/monitor.c](lib/ft8_lib/common/monitor.c)):**
+  - Moved `ft8_engine_init()` ahead of `ui_init()` (49 KB display sprites) and `audio_dsp_init()` (18 KB FFT buffers), and allocated `wf.mag` first inside `monitor_init()`, guaranteeing a clean unfragmented contiguous DRAM block on ESP32-S3FN8 (no PSRAM).
+  - Capped FT8 `monitor_init()` waterfall allocation from `93` blocks to `86` blocks (`FT8_DECODE_TRIGGER_S = 13.10 s` only uses 82 blocks), reclaiming **5.8 KB** of contiguous DRAM with zero decode impact.
+- **Reclaimed ~10 KB Additional Static & Heap DRAM ([src/qmx_usb_host.cpp](src/qmx_usb_host.cpp), [src/ssb_tx_engine.cpp](src/ssb_tx_engine.cpp), [src/ft8_engine.cpp](src/ft8_engine.cpp)):**
+  - Sized `kUacOutRingSize` (`2048 → 1024`, `-4 KB` static DRAM) and `kFt8RingSize` (`2048 → 1024`, `-4 KB` heap DRAM), moved `s_zeros` to Flash `.rodata` (`-960 B`), and reused `s_mic_buf` / in-place `s_mic_proc` conversion for SD Voice Keyer streaming (`-960 B`).
+  - Added largest contiguous free block (`FreeK/MaxBlkK`) readout to `USB_DIAG` ([src/ui_display.cpp](src/ui_display.cpp)) and the boot splash screen.
+
+---
+
 ## [v1.5.0] - 2026-12-30
 ### Added (SD `/Mini-QMX-ADV/` Folder, SSB Voice Keyer, Cap LoRa+GPS, Memory Channels & SSB QSO Log)
 - **Dedicated SD Card App Directory (`/Mini-QMX-ADV/`) ([src/config.h](src/config.h), [src/storage.cpp](src/storage.cpp)):**

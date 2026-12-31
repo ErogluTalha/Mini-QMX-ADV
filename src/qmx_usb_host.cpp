@@ -122,7 +122,7 @@ static qmx_cat_rx_cb_t s_cat_cb   = nullptr;
 static float           s_pcm_scratch[512];
 
 // Lock-free 12 kHz mono float ring buffer for UAC OUT (4x linear upsampled to 48 kHz stereo)
-constexpr size_t         kUacOutRingSize = 2048; // ~170 ms @ 12 kHz (8 KB)
+constexpr size_t         kUacOutRingSize = 1024; // ~85 ms @ 12 kHz (4 KB)
 static float             s_uac_out_ring[kUacOutRingSize];
 static volatile uint32_t s_uac_out_head  = 0;
 static volatile uint32_t s_uac_out_tail  = 0;

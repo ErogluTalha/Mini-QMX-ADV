@@ -64,6 +64,24 @@ void monitor_init(monitor_t* me, const monitor_config_t* cfg)
     me->fft_norm = 2.0f / me->nfft;
     // const int len_window = 1.8f * me->block_size; // hand-picked and optimized
 
+    // Allocate enough blocks to fit the entire FT8/FT4 slot in memory
+    // For FT8, decode triggers at 13.10s (82 blocks); capping at 86 blocks (13.76s)
+    // saves ~5.8 KB of contiguous DRAM on ESP32-S3 with zero decode impact.
+    int max_blocks = (int)(slot_time / symbol_period);
+    if (cfg->protocol == FTX_PROTOCOL_FT8 && max_blocks > 86)
+    {
+        max_blocks = 86;
+    }
+    // Keep only FFT bins in the specified frequency range (f_min/f_max)
+    me->min_bin = (int)(cfg->f_min * symbol_period);
+    me->max_bin = (int)(cfg->f_max * symbol_period) + 1;
+    const int num_bins = me->max_bin - me->min_bin;
+
+    // Allocate the largest contiguous waterfall buffer FIRST before smaller FFT buffers
+    waterfall_init(&me->wf, max_blocks, num_bins, cfg->time_osr, cfg->freq_osr);
+    me->mag_cap = me->wf.mag ? ((size_t)max_blocks * cfg->time_osr * cfg->freq_osr * num_bins * sizeof(me->wf.mag[0])) : 0;
+    me->wf.protocol = cfg->protocol;
+
     me->window = (float*)malloc(me->nfft * sizeof(me->window[0]));
     if (me->window)
     {
@@ -101,17 +119,6 @@ void monitor_init(monitor_t* me, const monitor_config_t* cfg)
     LOG(LOG_DEBUG, "iFFT work area = %zu\n", ifft_work_size);
 #endif
 
-    // Allocate enough blocks to fit the entire FT8/FT4 slot in memory
-    const int max_blocks = (int)(slot_time / symbol_period);
-    // Keep only FFT bins in the specified frequency range (f_min/f_max)
-    me->min_bin = (int)(cfg->f_min * symbol_period);
-    me->max_bin = (int)(cfg->f_max * symbol_period) + 1;
-    const int num_bins = me->max_bin - me->min_bin;
-
-    waterfall_init(&me->wf, max_blocks, num_bins, cfg->time_osr, cfg->freq_osr);
-    me->mag_cap = me->wf.mag ? ((size_t)max_blocks * cfg->time_osr * cfg->freq_osr * num_bins * sizeof(me->wf.mag[0])) : 0;
-    me->wf.protocol = cfg->protocol;
-
     me->symbol_period = symbol_period;
 
     me->max_mag = -120.0f;
@@ -134,6 +141,10 @@ bool monitor_reconfigure(monitor_t* me, const monitor_config_t* cfg)
     kiss_fftr_alloc(nfft, 0, 0, &fft_work_size);
 
     int max_blocks = (int)(slot_time / symbol_period);
+    if (cfg->protocol == FTX_PROTOCOL_FT8 && max_blocks > 86)
+    {
+        max_blocks = 86;
+    }
     int min_bin = (int)(cfg->f_min * symbol_period);
     int max_bin = (int)(cfg->f_max * symbol_period) + 1;
     int num_bins = max_bin - min_bin;

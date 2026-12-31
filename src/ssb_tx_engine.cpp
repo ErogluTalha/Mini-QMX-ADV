@@ -205,11 +205,10 @@ static volatile bool  s_tone_mode   = false;
 static bool           s_task_started = false;
 static QueueHandle_t  s_mic_q       = nullptr;
 
-// Double ping-pong buffers for asynchronous M5Unified ES8311 DMA capture + SD PCM staging
-static int16_t s_mic_buf[2][kMicChunk];
-static float   s_mic_proc[kMicChunk];
-static int16_t s_vk_pcm[2][kMicChunk]; // Double buffer for SD <-> Speaker/UAC streaming
-static float   s_zeros[kMicChunk] = {};
+// Double ping-pong buffers for asynchronous M5Unified ES8311 DMA capture (also reused for SD playback when Mic is off)
+static int16_t       s_mic_buf[2][kMicChunk];
+static float         s_mic_proc[kMicChunk];
+static const float   s_zeros[kMicChunk] = {};
 
 static bool is_30m_blocked(uint32_t freq_hz) {
     return (freq_hz >= 10100000UL && freq_hz <= 10150000UL);
@@ -308,13 +307,15 @@ static bool run_vk_record_to_sd(SsbSpeechDsp& dsp, const char* path, uint8_t vk_
             M5Cardputer.Mic.record(s_mic_buf[buf_idx], kMicChunk, 12000, false);
             g_app.ssb_mic_vu = vu;
 
+            // Convert s_mic_proc (float[240]) in-place into int16_t[240] (safe: 2*i <= 4*i)
+            int16_t* pcm_out = reinterpret_cast<int16_t*>(s_mic_proc);
             for (size_t i = 0; i < kMicChunk; ++i) {
                 float s = s_mic_proc[i] * 32767.0f;
                 if (s >  32767.0f) s =  32767.0f;
                 if (s < -32767.0f) s = -32767.0f;
-                s_vk_pcm[0][i] = (int16_t)s;
+                pcm_out[i] = (int16_t)s;
             }
-            f.write(reinterpret_cast<const uint8_t*>(s_vk_pcm[0]), kMicChunk * sizeof(int16_t));
+            f.write(reinterpret_cast<const uint8_t*>(pcm_out), kMicChunk * sizeof(int16_t));
         }
     }
     if (s_stop_req) completed_normally = false;
@@ -347,7 +348,7 @@ static void run_vk_play_speaker(const char* path) {
             vTaskDelay(pdMS_TO_TICKS(5));
         }
         if (s_stop_req) break;
-        int16_t* dst = s_vk_pcm[bidx];
+        int16_t* dst = s_mic_buf[bidx];
         bidx ^= 1;
         size_t got = f.read(reinterpret_cast<uint8_t*>(dst), kMicChunk * sizeof(int16_t));
         if (got < kMicChunk * sizeof(int16_t)) break;
@@ -417,12 +418,12 @@ static void run_vk_play_tx(uint8_t slot) {
 
     TickType_t last_wake = xTaskGetTickCount();
     while (!s_stop_req && !g_app.swr_tripped && qmx_usb_is_cat_ready() && g_app.cfg.mode == OpMode::SSB) {
-        size_t got = f.read(reinterpret_cast<uint8_t*>(s_vk_pcm[0]), kMicChunk * sizeof(int16_t));
+        size_t got = f.read(reinterpret_cast<uint8_t*>(s_mic_buf[0]), kMicChunk * sizeof(int16_t));
         if (got < kMicChunk * sizeof(int16_t)) break;
 
         float pk = 0.0f;
         for (size_t i = 0; i < kMicChunk; ++i) {
-            float v = (float)s_vk_pcm[0][i] * (1.0f / 32768.0f);
+            float v = (float)s_mic_buf[0][i] * (1.0f / 32768.0f);
             s_mic_proc[i] = v;
             float a = fabsf(v);
             if (a > pk) pk = a;

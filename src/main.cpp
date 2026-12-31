@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include <M5Cardputer.h>
+#include <esp_heap_caps.h>
 #include <string.h>
 #include <stdio.h>
 #include <ctype.h>
@@ -1396,9 +1397,10 @@ void setup() {
     g_app.radio_freq_hz = get_band_freq(g_app.cfg.band_idx, g_app.cfg.mode);
     g_app.ssb_usb       = qmx_cat_default_ssb_is_usb(g_app.radio_freq_hz);
 
-    ui_init();
-
+    M5Cardputer.Display.setRotation(1);
     M5Cardputer.Display.fillScreen(COL_BG);
+    ui_apply_brightness();
+
     M5Cardputer.Display.setTextDatum(MC_DATUM);
     M5Cardputer.Display.setTextSize(2);
     M5Cardputer.Display.setTextColor(COL_CYAN, COL_BG);
@@ -1421,21 +1423,26 @@ void setup() {
     M5Cardputer.Display.setTextColor(COL_GREEN, COL_BG);
     M5Cardputer.Display.drawString("Init USB Host, DSP & Engines...", SCREEN_W / 2, 86);
 
-    // Initialize USB Host & CAT FIRST among engines so USB DMA buffers get clean contiguous internal RAM!
+    // Allocation order matters on 320 KB internal DRAM (no PSRAM):
+    // 1. USB Host first (clean DMA RAM)
+    // 2. FT8/FT4 monitor next (single ~72 KB contiguous waterfall buffer BEFORE UI sprites fragment heap!)
+    // 3. Audio DSP FFT + UI sprites + remaining lightweight engines
     qmx_cat_init();
     bool usb_ok  = qmx_usb_host_init(audio_dsp_on_usb_audio, qmx_cat_on_rx_bytes);
-    bool dsp_ok  = audio_dsp_init();
-    cw_engine_init();
     bool ft8_ok  = ft8_engine_init();
+    bool dsp_ok  = audio_dsp_init();
+    ui_init();
+    cw_engine_init();
     wspr_engine_init();
     ssb_tx_engine_init();
     cap_gps_init();
 
     xTaskCreatePinnedToCore(cat_poll_task, "qmx_cat", 3072, nullptr, 1, nullptr, 1);
 
-    char heap_info[36];
-    snprintf(heap_info, sizeof(heap_info), "Ready! Free RAM: %u KB",
-             (unsigned)(ESP.getFreeHeap() / 1024));
+    char heap_info[40];
+    snprintf(heap_info, sizeof(heap_info), "Ready! RAM:%uK Blk:%uK",
+             (unsigned)(ESP.getFreeHeap() / 1024),
+             (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) / 1024));
     M5Cardputer.Display.setTextDatum(MC_DATUM);
     M5Cardputer.Display.setTextSize(1);
     M5Cardputer.Display.setTextColor(COL_DIM, COL_BG);
