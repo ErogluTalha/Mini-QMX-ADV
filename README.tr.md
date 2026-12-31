@@ -6,9 +6,9 @@
 
 > **Not:** Bu proje yapay zekâ (AI) desteğiyle geliştirilmiştir. Tüm sürümlerin değişiklik notlarına [CHANGELOG.tr.md](CHANGELOG.tr.md) ve [Releases](https://github.com/ErogluTalha/Mini-QMX-ADV/releases) sayfasından ulaşabilirsiniz.
 >
-> [![Önerilen Stabil](https://img.shields.io/badge/%C3%96nerilen%20Stabil-v1.4.0%20%5BTested%2FStable%5D-brightgreen)](https://github.com/ErogluTalha/Mini-QMX-ADV/releases/tag/v1.4.0)
+> [![Önerilen Stabil](https://img.shields.io/badge/%C3%96nerilen%20Stabil-v1.5.0.3%20%5BTested%2FStable%5D-brightgreen)](https://github.com/ErogluTalha/Mini-QMX-ADV/releases/tag/v1.5.0.3)
 >
-> **Sahada Kullanım İçin Önerilen (`v1.4.0` — `30.12.2026`):** Gerçek **QMX+ & Cardputer-Adv** donanımında **SSB Sesli Haberleşme (RX + Dahili Mikrofon TX)**, **FT8**, **FT4**, **CW** ve **WSPR-2** sahada canlı olarak test edilmiş ve sorunsuz çalıştığı doğrulanmıştır. Bundan sonra çıkacak yeni sürümler havada doğrulanana kadar **`Not Tested On Air`** etiketiyle işaretlenir. **TA1OWO** olarak aktif test ediyorum — havada görüşürüz, 73!
+> **Sahada Kullanım İçin Önerilen (`v1.5.0.3` — `31.12.2026`):** Gerçek **QMX+ & Cardputer-Adv** donanımında **SSB Sesli Haberleşme (RX + Dahili Mikrofon TX + VOX-Hangover Gate + Voice Keyer / 5sn Mic DSP Test)**, **FT8**, **FT4**, **CW**, **WSPR-2**, **Cap LoRa+GPS** ve **`/Mini-QMX-ADV/` SD depolama** sahada canlı olarak test edilmiş ve sorunsuz çalıştığı doğrulanmıştır. Bundan sonra çıkacak yeni sürümler havada doğrulanana kadar **`Not Tested On Air`** etiketiyle işaretlenir. **TA1OWO** olarak aktif test ediyorum — havada görüşürüz, 73!
 
 **M5Stack Cardputer-Adv** (ESP32-S3FN8 / Stamp-S3A, TCA8418 klavye, ES8311 ses, 240×135 IPS ekran) için tek USB-C kablosuyla **QRP Labs QMX / QMX+** telsizini kontrol eden; **half-duplex SSB Sesli Haberleşme (RX + 6 aşamalı DSP'li dahili ES8311 Mikrofon TX)**, canlı **Classic/Mono/Green/Rainbow waterfall**, **FT8/FT4 decode & tam Auto-QSO**, **WSPR-2 beacon & çoklu bant gezme (Band Hopping)**, **5 kanallı Goertzel CW decode / Zero-Beat / keyer / çevrimdışı pratik** ve **ADIF log/istatistik** özellikli, **M5Launcher uyumlu** standalone uygulama.
 
@@ -20,7 +20,7 @@
 | FT8 Modu *(Classic WF + Mesafe/Yön + Filtre)* | Hibrit SSB Modu *(VFO + 24-Seg Peak-Hold S-Metre)* |
 | :---: | :---: |
 | ![FT8 Mode](docs/screenshots/01_ft8_qso.png) | ![SSB Mode](docs/screenshots/09_ssb_hybrid.png) |
-| **CW Zero-Beat *(5-Knl Goertzel İbre + Nokta/Çizgi Şeridi)*** | **SSB Voice Keyer *(SD CQ1/CQ2 + 3sn Mic DSP Test)*** |
+| **CW Zero-Beat *(5-Knl Goertzel İbre + Nokta/Çizgi Şeridi)*** | **SSB Voice Keyer *(SD CQ1/CQ2 + 5sn Mic DSP Test)*** |
 | ![CW Zero-Beat](docs/screenshots/12_cw_zerobeat.png) | ![Voice Keyer](docs/screenshots/11_voice_keyer.png) |
 | **WSPR-2 Beacon *(TX Pause + Band Hopping + SWR)*** | **QSO İstatistik Ekranı *(FT8 / FT4 / CW / SSB + Bant)*** |
 | ![WSPR Mode](docs/screenshots/03_wspr_beacon.png) | ![QSO Stats](docs/screenshots/08_qso_stats.png) |
@@ -41,8 +41,8 @@
   - **Eşzamanlı USB UAC 1.0 IN + OUT (48 kHz 24-bit):** Özel ESP32-S3 USB-OTG FIFO paylaşımı (`92 RX / 16 NPTX / 92 PTX`) ile QMX+ RX sesini 12 kHz (Waterfall + CW + **açılıp kapanabilir ES8311 Hoparlör / 3.5mm RX Ses Monitörü**) ve 6 kHz (`ft8_lib`) hatlarına böler, SSB TX sırasında Cardputer-Adv mikrofon sesini QMX+'a geri aktarır.
 - **Half-Duplex SSB Sesli Haberleşme (RX + Dahili ES8311 Mikrofon TX — Harici Mikrofon Gerekmez):**
   - Cardputer-Adv dahili **ES8311 mikrofonu** (çift tamponlu ping-pong DMA) ve **hoparlör / 3.5mm** çıkışı ile güvenli half-duplex PTT (`SPACE` aç/kapa, `SS0;/TX;` → `RX;/SS2;`).
-  - **6 Aşamalı Canlı Speech DSP (`12 kHz`):** 4. derece Butterworth HPF (`300/380 Hz`) + `2.7 kHz` LPF, açılır/kapanır **DX Presence EQ (`+4.5 dB @ 2 kHz`)**, **Adaptif Oda Gürültüsü Kapısı**, seçilebilir **Kompresör (`OFF / Norm 3:1 / DX 6:1`)**, yumuşak `tanhf()` Peak Limiter ve **2. aşama post-limiter `300–2700 Hz` bandpass**.
-  - **Hibrit SSB Ekranı, Voice Keyer & Hızlı Log:** Canlı waterfall + büyük VFO + 24 segment Peak-Hold S-Metre + canlı TX Mic VU metre, yerel RX ses LPF (`1.8k / 2.4k / 2.8k`), kalibreli **`700 + 1900 Hz` 2-Tone PEP testi (`T`)**, **SD Voice Keyer (`CQ1`/`CQ2` max 8 sn, `1`/`2` ile TX, `K` yöneticisi) + 3 sn Mic DSP Testi (RF yayını olmadan hoparlörden geri dinleme)**, hızlı **SSB QSO Log (`Q`)**, konuşma boşluğu SWR filtresi, `180 sn` zaman aşımı ve `30m` SSB TX kilidi.
+  - **6 Aşamalı Canlı Speech DSP (`12 kHz`):** 4. derece Butterworth HPF (`300/380 Hz`) + `2.7 kHz` LPF, açılır/kapanır **DX Presence EQ (`+4.5 dB @ 2 kHz`)**, **280 ms VOX-Hangover Ses Kapısı**, seçilebilir **Kompresör (`OFF / Norm 3:1 / DX 6:1`)**, yumuşak `tanhf()` Peak Limiter ve **2. aşama post-limiter `300–2700 Hz` bandpass**.
+  - **Hibrit SSB Ekranı, Voice Keyer & Hızlı Log:** Canlı waterfall + büyük VFO + 24 segment Peak-Hold S-Metre + canlı TX Mic VU metre, yerel RX ses LPF (`1.8k / 2.4k / 2.8k`), kalibreli **`700 + 1900 Hz` 2-Tone PEP testi (`T`)**, **SD Voice Keyer (`CQ1`/`CQ2` max 8 sn, `1`/`2` ile TX, `K` yöneticisi) + 5 sn Mic DSP Testi (RF yayını olmadan hoparlörden geri dinleme)**, hızlı **SSB QSO Log (`Q`)**, konuşma boşluğu SWR filtresi, `180 sn` zaman aşımı ve `30m` SSB TX kilidi.
 - **Özel SD Klasörü (`/Mini-QMX-ADV/`), Cap LoRa+GPS & 8 Bellek Kanalı:**
   - Tüm SD dosyaları (`qmx_log.adi`, `cq1.pcm`, `cq2.pcm`, `mic_test.pcm`, `config_backup.txt`) düzenli olarak `/Mini-QMX-ADV/` altında tutulur (eski `/qmx_log.adi` açılışta otomatik taşınır).
   - **GPS Kaynağı Seçimi (`Menü → STA → GPS Src`):** **`QMX+ GPS`** (UART kapalı), **`Cap LoRa+GPS`** (`GPIO 15/13`, `115200`/`9600` oto-baud NMEA → otomatik **UTC Saat + Tarih + Maidenhead Grid**, üst barda yeşil **`C`** ikonu) veya **`Auto (Cap/QMX)`**.
@@ -91,7 +91,7 @@
 ## M5Launcher ile Kurulum & Tek Tıkla OTA Güncelleme
 
 > **Hangi sürümü kurmalıyım?**
-> - **Önerilen (`Tested / Stable`):** **[Mini-QMX-ADV v1.4.0](https://github.com/ErogluTalha/Mini-QMX-ADV/releases/tag/v1.4.0)** (GitHub'ın resmi **`Latest`** sürümü olarak sabitlenmiştir — gerçek QMX+ üzerinde sahada test edilip doğrulanmıştır).
+> - **Önerilen (`Tested / Stable`):** **[Mini-QMX-ADV v1.5.0.3](https://github.com/ErogluTalha/Mini-QMX-ADV/releases/tag/v1.5.0.3)** (GitHub'ın resmi **`Latest`** sürümü olarak sabitlenmiştir — gerçek QMX+ üzerinde sahada test edilip doğrulanmıştır).
 > - **Gelecek Yeni Sürümler (`Not Tested On Air`):** Yeni çıkan sürümler gerçek telsizde test edilip onaylanana kadar **`[Not Tested On Air]`** / `Pre-release` olarak işaretlenir.
 
 ### Yöntem 1: M5Launcher OTA (İnternetten Tek Tıkla Güncelleme)
@@ -99,12 +99,12 @@
 
 Cardputer'ın MicroSD kartındaki **`config.conf`** dosyasının `"favorite"` dizisine **bir kez** ekleyin:
 
-- **Önerilen `Tested / Stable` sürüm (`v1.4.0`) için:**
+- **Önerilen `Tested / Stable` sürüm (`v1.5.0.3`) için:**
 ```json
 {
   "name": "Mini-QMX-ADV Stable",
   "fid": "",
-  "link": "https://raw.githubusercontent.com/ErogluTalha/Mini-QMX-ADV/main/release/v1.4.0/Mini-QMX-ADV_v1.4.0.bin"
+  "link": "https://raw.githubusercontent.com/ErogluTalha/Mini-QMX-ADV/main/release/v1.5.0.3/Mini-QMX-ADV_v1.5.0.3.bin"
 }
 ```
 - **Her push'ta otomatik güncellenen en son derleme (`release/latest`) için:**

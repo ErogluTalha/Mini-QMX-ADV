@@ -6,9 +6,9 @@
 
 > **Note:** This project was developed with AI assistance. Full release notes for every version are available in [CHANGELOG.md](CHANGELOG.md) and on the [Releases](https://github.com/ErogluTalha/Mini-QMX-ADV/releases) page.
 >
-> [![Recommended Stable](https://img.shields.io/badge/Recommended%20Stable-v1.4.0%20%5BTested%2FStable%5D-brightgreen)](https://github.com/ErogluTalha/Mini-QMX-ADV/releases/tag/v1.4.0)
+> [![Recommended Stable](https://img.shields.io/badge/Recommended%20Stable-v1.5.0.3%20%5BTested%2FStable%5D-brightgreen)](https://github.com/ErogluTalha/Mini-QMX-ADV/releases/tag/v1.5.0.3)
 >
-> **Recommended for On-Air Use (`v1.4.0` — `30.12.2026`):** Live-tested on air on real **QMX+ & Cardputer-Adv** hardware across **SSB Voice (RX + Onboard Mic TX)**, **FT8**, **FT4**, **CW**, and **WSPR-2** — verified rock-solid. Future releases will be tagged **`Not Tested On Air`** until field-verified. Actively testing on air as **TA1OWO** — see you on the air, 73!
+> **Recommended for On-Air Use (`v1.5.0.3` — `31.12.2026`):** Live-tested on air on real **QMX+ & Cardputer-Adv** hardware across **SSB Voice (RX + Onboard Mic TX + VOX-Hangover Gate + Voice Keyer / 5s Mic DSP Test)**, **FT8**, **FT4**, **CW**, **WSPR-2**, **Cap LoRa+GPS**, and **`/Mini-QMX-ADV/` SD storage** — verified rock-solid. Future releases will be tagged **`Not Tested On Air`** until field-verified. Actively testing on air as **TA1OWO** — see you on the air, 73!
 
 A standalone, **M5Launcher-compatible** amateur radio transceiver controller for the **M5Stack Cardputer-Adv** (ESP32-S3FN8 / Stamp-S3A, TCA8418 keyboard, ES8311 audio, 240×135 IPS display) connected to a **QRP Labs QMX / QMX+** over a **single USB-C cable**. Features **half-duplex SSB Voice (RX + onboard ES8311 Mic TX with 6-stage Speech DSP)**, a live **Classic/Mono/Green/Rainbow waterfall**, **FT8/FT4 decoder & full Auto-QSO**, **WSPR-2 beacon & multi-band hopping**, **CW 5-channel Goertzel decoder / Zero-Beat / keyer / offline practice**, and **ADIF 3.1.4 logging & statistics** — with zero Wi-Fi RF noise.
 
@@ -20,7 +20,7 @@ A standalone, **M5Launcher-compatible** amateur radio transceiver controller for
 | FT8 Mode *(Classic WF + Distance/Azimuth + Filter)* | SSB Hybrid Mode *(VFO + 24-Seg Peak-Hold S-Meter)* |
 | :---: | :---: |
 | ![FT8 Mode](docs/screenshots/01_ft8_qso.png) | ![SSB Mode](docs/screenshots/09_ssb_hybrid.png) |
-| **CW Zero-Beat *(5-Ch Goertzel Needle + Dot/Dash Tape)*** | **SSB Voice Keyer *(SD CQ1/CQ2 + 3s Mic DSP Test)*** |
+| **CW Zero-Beat *(5-Ch Goertzel Needle + Dot/Dash Tape)*** | **SSB Voice Keyer *(SD CQ1/CQ2 + 5s Mic DSP Test)*** |
 | ![CW Zero-Beat](docs/screenshots/12_cw_zerobeat.png) | ![Voice Keyer](docs/screenshots/11_voice_keyer.png) |
 | **WSPR-2 Beacon *(TX Pause + Band Hopping + SWR)*** | **QSO Statistics *(FT8 / FT4 / CW / SSB + Bands)*** |
 | ![WSPR Mode](docs/screenshots/03_wspr_beacon.png) | ![QSO Stats](docs/screenshots/08_qso_stats.png) |
@@ -41,8 +41,8 @@ A standalone, **M5Launcher-compatible** amateur radio transceiver controller for
   - **Simultaneous USB UAC 1.0 IN + OUT (48 kHz 24-bit):** Custom ESP32-S3 USB-OTG FIFO split (`92 RX / 16 NPTX / 92 PTX`) streams live QMX+ RX audio into 12 kHz (Waterfall + CW + **toggleable ES8311 Speaker / 3.5mm RX Audio Monitor**) and 6 kHz (`ft8_lib`) DSP pipelines, and transmits Cardputer-Adv microphone audio back to QMX+ during SSB Voice TX.
 - **Half-Duplex SSB Voice Mode (RX + Onboard ES8311 Mic TX — No External Mic Needed):**
   - Uses Cardputer-Adv's built-in **ES8311 microphone** (double-buffered ping-pong DMA) and **speaker / 3.5mm jack** with safe half-duplex PTT (`SPACE` toggle, `SS0;/TX;` → `RX;/SS2;`).
-  - **6-Stage Real-Time Speech DSP (`12 kHz`):** 4th-order Butterworth HPF (`300/380 Hz`) + `2.7 kHz` LPF, toggleable **DX Presence EQ (`+4.5 dB @ 2 kHz`)**, **Adaptive Room-Noise Gate**, selectable **Speech Compressor (`OFF / Norm 3:1 / DX 6:1`)**, smooth `tanhf()` peak limiter, and **2nd-stage post-limiter `300–2700 Hz` bandpass**.
-  - **Fixed Hybrid SSB Screen, Voice Keyer & Quick Log:** Live waterfall + large VFO + 24-segment Peak-Hold S-Meter + live TX Mic VU meter, local RX audio LPF (`1.8k / 2.4k / 2.8k`), calibrated **`700 + 1900 Hz` 2-Tone PEP test (`T`)**, **SD Voice Keyer (`CQ1`/`CQ2` up to 8 s, `1`/`2` TX, `K` manager) + 3 s Mic DSP Test (speaker playback, zero RF TX)**, quick **SSB QSO Logger (`Q`)**, speech-gap SWR debounce, `180 s` TX watchdog, and `30m` SSB TX block.
+  - **6-Stage Real-Time Speech DSP (`12 kHz`):** 4th-order Butterworth HPF (`300/380 Hz`) + `2.7 kHz` LPF, toggleable **DX Presence EQ (`+4.5 dB @ 2 kHz`)**, **280 ms VOX-Hangover Noise Gate**, selectable **Speech Compressor (`OFF / Norm 3:1 / DX 6:1`)**, smooth `tanhf()` peak limiter, and **2nd-stage post-limiter `300–2700 Hz` bandpass**.
+  - **Fixed Hybrid SSB Screen, Voice Keyer & Quick Log:** Live waterfall + large VFO + 24-segment Peak-Hold S-Meter + live TX Mic VU meter, local RX audio LPF (`1.8k / 2.4k / 2.8k`), calibrated **`700 + 1900 Hz` 2-Tone PEP test (`T`)**, **SD Voice Keyer (`CQ1`/`CQ2` up to 8 s, `1`/`2` TX, `K` manager) + 5 s Mic DSP Test (speaker playback, zero RF TX)**, quick **SSB QSO Logger (`Q`)**, speech-gap SWR debounce, `180 s` TX watchdog, and `30m` SSB TX block.
 - **Dedicated SD Folder (`/Mini-QMX-ADV/`), Cap LoRa+GPS & 8 Memory Channels:**
   - All app storage (`qmx_log.adi`, `cq1.pcm`, `cq2.pcm`, `mic_test.pcm`, `config_backup.txt`) lives cleanly under `/Mini-QMX-ADV/` (legacy root `/qmx_log.adi` auto-migrates on boot).
   - **GPS Source Selector (`Menu → STA → GPS Src`):** Choose **`QMX+ GPS`** (UART off), **`Cap LoRa+GPS`** (`GPIO 15/13`, `115200`/`9600` auto-baud NMEA → auto **UTC Time + Date + Maidenhead Grid**, green **`C`** badge), or **`Auto (Cap/QMX)`**.
@@ -91,7 +91,7 @@ A standalone, **M5Launcher-compatible** amateur radio transceiver controller for
 ## Installation with M5Launcher & One-Click OTA Updates
 
 > **Which version should I install?**
-> - **Recommended (`Tested / Stable`):** Download **[Mini-QMX-ADV v1.4.0](https://github.com/ErogluTalha/Mini-QMX-ADV/releases/tag/v1.4.0)** (pinned as GitHub's official **`Latest`** release — field-tested on air on real QMX+ hardware).
+> - **Recommended (`Tested / Stable`):** Download **[Mini-QMX-ADV v1.5.0.3](https://github.com/ErogluTalha/Mini-QMX-ADV/releases/tag/v1.5.0.3)** (pinned as GitHub's official **`Latest`** release — field-tested on air on real QMX+ hardware).
 > - **Future Development Builds (`Not Tested On Air`):** New releases are tagged **`[Not Tested On Air]`** / `Pre-release` until field-verified on real QMX+ hardware.
 
 ### Method 1: M5Launcher OTA (Direct Wireless Updates from GitHub)
@@ -99,12 +99,12 @@ A standalone, **M5Launcher-compatible** amateur radio transceiver controller for
 
 Add this entry **once** inside the `"favorite"` array of **`config.conf`** on your Cardputer's MicroSD card:
 
-- **For the recommended `Tested / Stable` build (`v1.4.0`):**
+- **For the recommended `Tested / Stable` build (`v1.5.0.3`):**
 ```json
 {
   "name": "Mini-QMX-ADV Stable",
   "fid": "",
-  "link": "https://raw.githubusercontent.com/ErogluTalha/Mini-QMX-ADV/main/release/v1.4.0/Mini-QMX-ADV_v1.4.0.bin"
+  "link": "https://raw.githubusercontent.com/ErogluTalha/Mini-QMX-ADV/main/release/v1.5.0.3/Mini-QMX-ADV_v1.5.0.3.bin"
 }
 ```
 - **For automatic newest build updates (`release/latest`, auto-updates on every push):**

@@ -11,6 +11,8 @@ Her sürümün derlenmiş M5Launcher `.bin` dosyası ve `SHA256` bilgisi `releas
 ---
 
 ## [v1.5.0.3] - 2026-12-31
+> **Saha & Donanım Doğrulaması (`31.12.2026`):** Gerçek **QMX+ & Cardputer-Adv** üzerinde **FT8/FT4 çözümleme**, **`/Mini-QMX-ADV/` SD ADIF loglama**, **SSB Voice Keyer / 5 sn Mic DSP Testi**, **VOX-Hangover Noise Gate**, **Cap LoRa+GPS** ve **Bellek Kanalları** sahada canlı test edilmiş ve (`v1.5.0`–`v1.5.0.2` ile birlikte) önerilen **`Tested / Stable`** sürüm olarak doğrulanmıştır.
+
 ### Düzeltildi (SSB Noise Gate Hece Kesilmesi & 5 sn Mic DSP Testi)
 - **SSB Adaptif Noise Gate, VOX-Hangover Ses Kapısına Yükseltildi ([src/ssb_tx_engine.cpp](src/ssb_tx_engine.cpp)):**
   - Konuşma sonrasında `noise_floor` eşiğini yukarı çekip yumuşak ünsüzleri/kelimeleri (ör. *"Oscar Whiskey Oscar"* derken *"Whiskey"*) kesen sıfır-beklemeli kapı yerine; **280 ms hangover tutma süresi**, ES8311 mikrofon seviyesine kalibre gürültü tabanı (`0.0006–0.0045`), sadece gerçek sessizlikte yavaş adaptasyon, yumuşak `1 ms / 100 ms` geçiş ve doğal `-16.5 dB` (`0.15`) taban eklendi.

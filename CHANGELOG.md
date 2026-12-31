@@ -11,6 +11,8 @@ Each release's compiled M5Launcher `.bin`, source snapshot, and `SHA256` checksu
 ---
 
 ## [v1.5.0.3] - 2026-12-31
+> **On-Air Hardware Verification (`31.12.2026`):** Field-tested on real **QMX+ & Cardputer-Adv** hardware across **FT8/FT4 decode**, **`/Mini-QMX-ADV/` SD ADIF logging**, **SSB Voice Keyer / 5s Mic DSP Test**, **VOX-Hangover Noise Gate**, **Cap LoRa+GPS**, and **Memory Channels** — verified stable and promoted (along with `v1.5.0`–`v1.5.0.2`) to recommended **`Tested / Stable`** release.
+
 ### Fixed (SSB Speech Noise Gate Syllable Chopping & 5s Mic DSP Test)
 - **Upgraded SSB Adaptive Noise Gate to VOX-Hangover Voice Gate ([src/ssb_tx_engine.cpp](src/ssb_tx_engine.cpp)):**
   - Replaced the fast-closing zero-hold gate (which ratcheted `noise_floor` up during speech tails and chopped soft consonants like `"Wh-"` in `"Oscar Whiskey Oscar"`) with a **280 ms hangover hold timer**, ES8311-calibrated noise floor cap (`0.0006–0.0045`), ultra-slow silence-only adaptation, smooth `1 ms / 100 ms` gain ramp, and a natural `-16.5 dB` (`0.15`) closed floor.
